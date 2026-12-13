@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Chega Mais — amizade pelo interesse em comum</title>
   <meta name="description" content="Conheça pessoas conversando sobre o que você curte. Amizade, não namoro." />
+  <meta name="theme-color" content="#6c4cf1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Chega Mais" />
+  <meta property="og:title" content="Chega Mais — amizade pelo interesse em comum" />
+  <meta property="og:description" content="Crie um perfil, entre em comunidades por tema e conheça gente conversando sobre o que você curte. Amizade, não namoro." />
+  <meta property="og:url" content="https://chega-mais-red.vercel.app/" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%91%8B%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,7 +21,8 @@
     <nav>
       <a href="#comunidades">Comunidades</a>
       <a href="#regras">Regras</a>
-      <button id="authToggle" class="btn btn-ghost" type="button">Entrar</button>
+      <button id="themeToggle" class="btn btn-ghost btn-small" type="button" aria-label="Alternar modo escuro" aria-pressed="false">🌙</button>
+      <button id="authToggle" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="authPanel">Entrar</button>
     </nav>
   </header>
 
@@ -53,6 +62,13 @@
 
     <section id="profilePanel" class="card" hidden>
       <h2>Seu perfil</h2>
+      <div class="profile-head">
+        <div id="profileAvatar" class="avatar" aria-hidden="true">?</div>
+        <div>
+          <p id="profileCompleteness" class="muted small" role="status"></p>
+          <div class="progress" aria-hidden="true"><div id="profileProgress"></div></div>
+        </div>
+      </div>
       <form id="profileForm">
         <label>Nome de exibição <input id="profileName" required maxlength="40" placeholder="Como quer ser chamado(a)?" /></label>
         <label>Bio curta <textarea id="profileBio" rows="3" maxlength="240" placeholder="Ex.: curto RPG, café e conversas sem pressa."></textarea></label>
@@ -68,7 +84,15 @@
         <h2>Comunidades por tema</h2>
         <p class="muted">Entre numa comunidade, leia o clima e mande um “oi” sobre o tema. Sem pressão de impressionar ninguém.</p>
       </div>
-      <div id="communityGrid" class="grid"></div>
+      <label class="search-box">🔎 <span class="sr-only">Buscar comunidade</span>
+        <input id="communitySearch" type="search" placeholder="Buscar por tema… ex.: games, livros, corrida" autocomplete="off" />
+      </label>
+      <div id="communityGrid" class="grid" aria-live="polite">
+        <div class="community skeleton" aria-hidden="true"><div class="sk-line sk-icon"></div><div class="sk-line"></div><div class="sk-line short"></div></div>
+        <div class="community skeleton" aria-hidden="true"><div class="sk-line sk-icon"></div><div class="sk-line"></div><div class="sk-line short"></div></div>
+        <div class="community skeleton" aria-hidden="true"><div class="sk-line sk-icon"></div><div class="sk-line"></div><div class="sk-line short"></div></div>
+      </div>
+      <p id="communityStatus" class="status muted" role="status"></p>
     </section>
 
     <section id="chatPanel" class="card" hidden>
@@ -77,11 +101,13 @@
           <h2 id="chatTitle">Comunidade</h2>
           <p id="chatDescription" class="muted"></p>
         </div>
-        <button id="leaveChat" class="btn btn-ghost" type="button">Fechar</button>
+        <button id="leaveChat" class="btn btn-ghost" type="button" aria-label="Fechar conversa">Fechar</button>
       </div>
+      <div id="icebreakers" class="chips" aria-label="Sugestões pra começar a conversa"></div>
       <div id="messageList" class="messages" aria-live="polite"></div>
       <form id="messageForm" class="message-form">
-        <input id="messageInput" maxlength="500" placeholder="Fala sobre o tema… ex.: alguém jogando isso essa semana?" autocomplete="off" />
+        <input id="messageInput" maxlength="500" placeholder="Fala sobre o tema… ex.: alguém jogando isso essa semana?" autocomplete="off" aria-label="Sua mensagem" />
+        <span id="charCounter" class="char-counter" aria-hidden="true">0/500</span>
         <button class="btn btn-primary" type="submit">Enviar</button>
       </form>
       <p class="muted small">Na v1 não tem mensagem privada: a conversa acontece na comunidade, à vista de todo mundo. É mais seguro e mais leve pra começar.</p>
@@ -102,6 +128,8 @@
   <footer>
     <p>Chega Mais — feito para conhecer pessoas com calma, pelo interesse em comum. 👋</p>
   </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <dialog id="reportDialog">
     <form method="dialog" id="reportForm">

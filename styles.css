@@ -54,3 +54,44 @@ footer{text-align:center;color:var(--muted);padding:28px 16px 40px}
 dialog{border:1px solid var(--border);border-radius:var(--radius);padding:24px;max-width:420px;width:92vw}
 dialog::backdrop{background:rgba(36,32,56,.45)}
 @media (max-width:640px){.topbar nav a{display:none}.message{max-width:94%}}
+
+/* --- Melhorias v1.1: tema escuro, busca, chips, toast, avatar, skeleton --- */
+:root{--input-bg:#fffdf9;--msg-bg:#f1edff;--msg-mine:#ffe9dd;--lead:#3d3957;--topbar:rgba(255,248,240,.92)}
+[data-theme="dark"]{
+  --bg:#171423; --card:#221d33; --ink:#f2eefc; --muted:#b3acd0;
+  --accent:#9d85ff; --accent2:#ffb08a; --border:#3a3355;
+  --input-bg:#1c1830; --msg-bg:#2c2547; --msg-mine:#4a3226; --lead:#d8d2ee; --topbar:rgba(23,20,35,.92);
+}
+[data-theme="dark"] .btn-primary{background:#6c4cf1}
+[data-theme="dark"] .btn-secondary,[data-theme="dark"] .btn-danger{background:var(--card)}
+[data-theme="dark"] .demo-banner{background:#3d3413;color:#ffe9a8;border-color:#6b5c1e}
+body{transition:background .2s,color .2s}
+.topbar{background:var(--topbar)}
+.lead{color:var(--lead)}
+input,textarea,select{background:var(--input-bg);color:var(--ink)}
+.messages{background:var(--input-bg)}
+.message{background:var(--msg-bg)}
+.message.mine{background:var(--msg-mine)}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px;border-radius:6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.search-box{display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto 18px;background:var(--card);border:1.5px solid var(--border);border-radius:999px;padding:4px 16px}
+.search-box input{border:0;background:transparent;margin:0;padding:9px 2px}
+.search-box input:focus{outline:none}
+.search-box:focus-within{outline:3px solid var(--accent2);outline-offset:2px}
+.community.joined{border-color:var(--accent);box-shadow:0 6px 24px rgba(108,76,241,.14)}
+.community .stats{font-size:.86rem;color:var(--muted);font-weight:600}
+.skeleton{gap:12px}
+.sk-line{height:16px;border-radius:8px;background:linear-gradient(90deg,var(--border),var(--card),var(--border));background-size:200% 100%;animation:shimmer 1.2s infinite}
+.sk-line.short{width:55%} .sk-icon{width:42px;height:42px;border-radius:12px}
+@keyframes shimmer{to{background-position:-200% 0}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 2px}
+.chip{border:1.5px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:6px 13px;font-weight:600;font-size:.88rem;cursor:pointer}
+.chip:hover{background:var(--accent);color:#fff}
+.char-counter{align-self:center;color:var(--muted);font-size:.8rem;font-weight:700;min-width:44px;text-align:right}
+.char-counter.near{color:#c0392b}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:999px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);z-index:20;max-width:92vw;text-align:center}
+.profile-head{display:flex;gap:16px;align-items:center;margin-bottom:6px}
+.profile-head>div:last-child{flex:1}
+.avatar{width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.35rem;font-weight:800;flex:none}
+.progress{height:9px;background:var(--border);border-radius:999px;overflow:hidden}
+.progress>div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:999px;transition:width .3s}
