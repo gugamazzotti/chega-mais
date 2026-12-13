@@ -6,7 +6,7 @@
 
 const cfg = window.CHEGA_MAIS_CONFIG || {};
 const DEMO = !(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
-const supabase = DEMO ? null : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+const sb = DEMO ? null : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -124,16 +124,22 @@ async function requireLogin() {
 
 async function toggleJoin(communityId) {
   if (!(await requireLogin())) return;
+  if (!DEMO && !currentProfile) {
+    $("profilePanel").hidden = false;
+    $("profilePanel").scrollIntoView({ behavior: "smooth" });
+    setStatus("profileStatus", "Antes de entrar numa comunidade, salva seu perfil rapidinho aqui 👇");
+    return;
+  }
   const joined = joinedIds.has(communityId);
   if (DEMO) {
     demo.joined = joined ? demo.joined.filter((id) => id !== communityId) : [...demo.joined, communityId];
     joinedIds = new Set(demo.joined); saveDemo();
   } else if (joined) {
-    const { error } = await supabase.from("memberships").delete().eq("user_id", currentUser.id).eq("community_id", communityId);
+    const { error } = await sb.from("memberships").delete().eq("user_id", currentUser.id).eq("community_id", communityId);
     if (error) return alert("Não consegui sair da comunidade: " + error.message);
     joinedIds.delete(communityId);
   } else {
-    const { error } = await supabase.from("memberships").insert({ user_id: currentUser.id, community_id: communityId });
+    const { error } = await sb.from("memberships").insert({ user_id: currentUser.id, community_id: communityId });
     if (error) return alert("Não consegui entrar na comunidade: " + error.message);
     joinedIds.add(communityId);
   }
@@ -143,6 +149,7 @@ async function toggleJoin(communityId) {
 async function openChat(communityId) {
   if (!(await requireLogin())) return;
   if (!joinedIds.has(communityId)) await toggleJoin(communityId);
+  if (!joinedIds.has(communityId)) return;
   openCommunity = communities.find((c) => c.id === communityId);
   $("chatPanel").hidden = false;
   $("chatTitle").textContent = `${openCommunity.icon || "💬"} ${openCommunity.name}`;
@@ -155,7 +162,7 @@ async function openChat(communityId) {
 async function loadMessages() {
   if (!openCommunity) return;
   if (DEMO) return renderMessages(demo.messages[openCommunity.id] || []);
-  const { data, error } = await supabase
+  const { data, error } = await sb
     .from("messages")
     .select("id, author_id, body, created_at, profiles(display_name)")
     .eq("community_id", openCommunity.id)
@@ -166,8 +173,8 @@ async function loadMessages() {
 }
 
 function subscribeRealtime(communityId) {
-  if (realtimeChannel) supabase.removeChannel(realtimeChannel);
-  realtimeChannel = supabase
+  if (realtimeChannel) sb.removeChannel(realtimeChannel);
+  realtimeChannel = sb
     .channel("community-" + communityId)
     .on("postgres_changes",
       { event: "INSERT", schema: "public", table: "messages", filter: `community_id=eq.${communityId}` },
@@ -186,7 +193,7 @@ async function sendMessage(body) {
     }, 1200);
     return;
   }
-  const { error } = await supabase.from("messages").insert({ community_id: openCommunity.id, author_id: currentUser.id, body });
+  const { error } = await sb.from("messages").insert({ community_id: openCommunity.id, author_id: currentUser.id, body });
   if (error) alert("Não consegui enviar: " + error.message);
   else loadMessages();
 }
@@ -195,7 +202,7 @@ async function blockUser(userId) {
   if (!confirm("Bloquear esta pessoa? Você não verá mais as mensagens dela.")) return;
   if (DEMO) { demo.blocks = [...new Set([...demo.blocks, userId])]; blockedIds = new Set(demo.blocks); saveDemo(); }
   else {
-    const { error } = await supabase.from("blocks").insert({ blocker_id: currentUser.id, blocked_id: userId });
+    const { error } = await sb.from("blocks").insert({ blocker_id: currentUser.id, blocked_id: userId });
     if (error) return alert("Não consegui bloquear: " + error.message);
     blockedIds.add(userId);
   }
@@ -204,7 +211,7 @@ async function blockUser(userId) {
 
 async function submitReport(reason) {
   if (DEMO) { demo.reports.push({ ...reportTarget, reason, at: Date.now() }); saveDemo(); return true; }
-  const { error } = await supabase.from("reports").insert({
+  const { error } = await sb.from("reports").insert({
     reporter_id: currentUser.id,
     reported_user_id: reportTarget.authorId,
     message_id: reportTarget.messageId,
@@ -227,7 +234,7 @@ async function handleAuth(mode, email, password) {
     return;
   }
   const fn = mode === "signup" ? "signUp" : "signInWithPassword";
-  const { data, error } = await supabase.auth[fn]({ email, password });
+  const { data, error } = await sb.auth[fn]({ email, password });
   if (error) return setStatus("authStatus", "Ops: " + error.message);
   if (mode === "signup" && !data.session) {
     return setStatus("authStatus", "Conta criada! Confirme pelo link que chegou no seu e-mail e depois entre aqui.");
@@ -242,15 +249,15 @@ async function loadSession() {
     joinedIds = new Set(demo.joined); blockedIds = new Set(demo.blocks);
     communities = DEMO_COMMUNITIES;
   } else {
-    const { data: { session } } = await supabase.auth.getSession();
+    const { data: { session } } = await sb.auth.getSession();
     currentUser = session?.user ? { id: session.user.id, email: session.user.email } : null;
-    const { data: comms } = await supabase.from("communities").select("*").order("name");
+    const { data: comms } = await sb.from("communities").select("*").order("name");
     communities = comms || [];
     if (currentUser) {
       const [{ data: profile }, { data: memberships }, { data: blocks }] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", currentUser.id).maybeSingle(),
-        supabase.from("memberships").select("community_id").eq("user_id", currentUser.id),
-        supabase.from("blocks").select("blocked_id").eq("blocker_id", currentUser.id)
+        sb.from("profiles").select("*").eq("id", currentUser.id).maybeSingle(),
+        sb.from("memberships").select("community_id").eq("user_id", currentUser.id),
+        sb.from("blocks").select("blocked_id").eq("blocker_id", currentUser.id)
       ]);
       currentProfile = profile;
       joinedIds = new Set((memberships || []).map((m) => m.community_id));
@@ -263,7 +270,7 @@ async function loadSession() {
 async function saveProfile(profile) {
   if (DEMO) { demo.profile = profile; currentProfile = profile; saveDemo(); }
   else {
-    const { error } = await supabase.from("profiles").upsert({ id: currentUser.id, ...profile });
+    const { error } = await sb.from("profiles").upsert({ id: currentUser.id, ...profile });
     if (error) return setStatus("profileStatus", "Erro ao salvar: " + error.message);
     currentProfile = profile;
   }
@@ -272,7 +279,10 @@ async function saveProfile(profile) {
 
 /* ---------- Ligação dos eventos ---------- */
 $("demoBanner").hidden = !DEMO;
-if (!DEMO) $("authHint").textContent = "Use e-mail e senha. Se for sua primeira vez, crie a conta e confirme pelo e-mail.";
+if (!DEMO) {
+  $("authHint").textContent = "Use e-mail e senha. Se for sua primeira vez, crie a conta e confirme pelo e-mail.";
+  $("startDemo").textContent = "Criar minha conta";
+}
 
 $("startDemo").addEventListener("click", async () => {
   if (DEMO && !currentUser) {
@@ -280,6 +290,13 @@ $("startDemo").addEventListener("click", async () => {
     $("authEmail").value = "voce@exemplo.com";
     $("authPassword").value = "demo123";
     await handleAuth("login", "voce@exemplo.com", "demo123");
+    document.getElementById("comunidades").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+  if (!currentUser) {
+    $("authPanel").hidden = false;
+    $("authPanel").scrollIntoView({ behavior: "smooth" });
+    return;
   }
   document.getElementById("comunidades").scrollIntoView({ behavior: "smooth" });
 });
@@ -289,7 +306,7 @@ $("authForm").addEventListener("submit", (e) => {
   handleAuth(e.submitter?.dataset.mode || "login", $("authEmail").value.trim(), $("authPassword").value);
 });
 $("signOut").addEventListener("click", async () => {
-  if (DEMO) { demo.user = null; saveDemo(); } else await supabase.auth.signOut();
+  if (DEMO) { demo.user = null; saveDemo(); } else await sb.auth.signOut();
   currentUser = null; currentProfile = null; joinedIds = new Set(); blockedIds = new Set();
   $("chatPanel").hidden = true;
   refreshAuthUI(); renderCommunities();
@@ -312,7 +329,7 @@ $("messageForm").addEventListener("submit", (e) => {
 });
 $("leaveChat").addEventListener("click", () => {
   $("chatPanel").hidden = true; openCommunity = null;
-  if (realtimeChannel) { supabase.removeChannel(realtimeChannel); realtimeChannel = null; }
+  if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
 });
 $("reportForm").addEventListener("submit", async (e) => {
   if (e.submitter?.id === "reportCancel") return;
