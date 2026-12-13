@@ -1,15 +1,35 @@
 "use strict";
 /* Chega Mais — amizade pelo interesse em comum (não é namoro).
+   Site estático multipágina: index / comunidades / comunidade?id= / entrar / perfil / regras.
    Dois modos:
-   - Demo: sem config do Supabase, usa dados de exemplo + localStorage.
-   - Real: com SUPABASE_URL/ANON_KEY em config.js, usa Supabase Auth + Postgres + Realtime. */
+   - Demo: sem config do Supabase, usa dados de exemplo + localStorage (compartilhado entre páginas).
+   - Real: com SUPABASE_URL/ANON_KEY em config.js, usa Supabase Auth + Postgres + Realtime.
+   Este arquivo é page-aware: só liga elementos que existem na página atual. */
 
 const cfg = window.CHEGA_MAIS_CONFIG || {};
 const DEMO = !(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY);
 const sb = DEMO ? null : window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+const PAGE = document.body?.dataset.page || "inicio";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function on(id, event, fn) { const el = $(id); if (el) el.addEventListener(event, fn); }
+function setStatus(id, text) { const el = $(id); if (el) el.textContent = text; }
+function currentPath() { return location.pathname.split("/").pop() + location.search; }
+function safeNext(raw) {
+  // Só aceita páginas internas relativas (nada de URL externa / open redirect).
+  return raw && /^[a-z-]+\.html(\?[a-zA-Z0-9=&_%-]*)?$/.test(raw) && !raw.startsWith("entrar.html") ? raw : null;
+}
+function nextParam() { return safeNext(new URLSearchParams(location.search).get("next")); }
+function goWithFlash(url, message) {
+  try { sessionStorage.setItem("chegaMaisFlash", message); } catch {}
+  location.href = url;
+}
+function showFlash() {
+  let msg = null;
+  try { msg = sessionStorage.getItem("chegaMaisFlash"); sessionStorage.removeItem("chegaMaisFlash"); } catch {}
+  if (msg) toast(msg);
+}
 
 /* ---------- Dados da demo ---------- */
 const DEMO_COMMUNITIES = [
@@ -23,7 +43,8 @@ const DEMO_COMMUNITIES = [
 const DEMO_MESSAGES = {
   games: [
     { id: "m1", author_id: "demo-lu", author: "Lu", body: "Alguém topa um coop leve no fim de semana? Sem compromisso de ser pro player 😄", created_at: Date.now() - 36e5 },
-    { id: "m2", author_id: "demo-rafa", author: "Rafa", body: "Eu topo! Também aceito indicações de jogo curtinho pra zerar em uma tarde.", created_at: Date.now() - 18e5 }
+    { id: "m2", author_id: "demo-rafa", author: "Rafa", body: "Eu topo! Também aceito indicações de jogo curtinho pra zerar em uma tarde.", created_at: Date.now() - 18e5 },
+    { id: "m8", author_id: "demo-lu", author: "Lu", body: "Fechado então! Sábado de tarde tá bom pra você?", created_at: Date.now() - 17e5, reply: { id: "m2", author: "Rafa", excerpt: "Eu topo! Também aceito indicações de jogo curtinho pra zerar em uma tarde." } }
   ],
   musica: [{ id: "m3", author_id: "demo-bia", author: "Bia", body: "Qual música vocês colocam pra animar a segunda-feira?", created_at: Date.now() - 72e5 }],
   livros: [{ id: "m4", author_id: "demo-caio", author: "Caio", body: "Terminei um livro ontem e preciso comentar o final com alguém (sem spoiler aqui!).", created_at: Date.now() - 54e5 }],
@@ -57,6 +78,11 @@ let realtimeChannel = null;
 let reportTarget = null;     // {messageId, authorId}
 let communityStats = {};     // id -> {members, messages} (quando dá pra saber)
 let communityFilter = "";
+let replyToMsg = null;       // {id, author, excerpt} sendo respondida no composer
+let pendingNewCount = 0;     // mensagens novas abaixo da dobra (pill)
+let renderedMsgCount = 0;
+let forceScrollBottom = false;
+let replyColumn = null;      // null=desconhecido, true/false conforme o banco responde
 
 const ICEBREAKERS = {
   games: ["Oi! O que vocês estão jogando essa semana? 🎮", "Alguém indica um jogo curtinho pra zerar no fim de semana?", "Qual jogo marcou vocês e por quê?"],
@@ -81,10 +107,52 @@ function initTheme() {
   applyTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
 }
 
+/* ---------- Cabeçalho / rodapé compartilhados ---------- */
+function renderChrome() {
+  const links = [
+    { page: "inicio", href: "index.html", label: "Início" },
+    { page: "comunidades", href: "comunidades.html", label: "Comunidades" },
+    { page: "regras", href: "regras.html", label: "Regras" }
+  ];
+  if (currentUser) links.push({ page: "perfil", href: "perfil.html", label: "Perfil" });
+  const nav = links.map((l) =>
+    `<a href="${l.href}"${PAGE === l.page || (PAGE === "comunidade" && l.page === "comunidades") ? ' class="active" aria-current="page"' : ""}>${l.label}</a>`
+  ).join("");
+  const header = $("siteHeader");
+  if (header) header.innerHTML = `
+    <header class="topbar">
+      <a class="brand" href="index.html">👋 Chega Mais</a>
+      <nav aria-label="Navegação principal">
+        ${nav}
+        <button id="themeToggle" class="btn btn-ghost btn-small" type="button" aria-label="Alternar modo escuro" aria-pressed="false">🌙</button>
+        <a id="authLink" class="btn btn-ghost" href="entrar.html"${PAGE === "entrar" ? ' aria-current="page"' : ""}>${currentUser ? "Minha conta" : "Entrar"}</a>
+      </nav>
+    </header>
+    <div id="demoBanner" class="demo-banner" ${DEMO ? "" : "hidden"}>
+      🧪 <strong>Modo demo:</strong> você está testando com dados de exemplo, salvos só neste navegador. Nada aqui é público ainda.
+    </div>`;
+  const footer = $("siteFooter");
+  if (footer) footer.innerHTML = `
+    <footer>
+      <nav class="footer-nav" aria-label="Links do rodapé">
+        <a href="index.html">Início</a>
+        <a href="comunidades.html">Comunidades</a>
+        <a href="regras.html">Regras da casa</a>
+        <a href="entrar.html">${currentUser ? "Minha conta" : "Entrar"}</a>
+      </nav>
+      <p>Chega Mais — feito para conhecer pessoas com calma, pelo interesse em comum. 👋</p>
+    </footer>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>`;
+  on("themeToggle", "click", () =>
+    applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+  applyTheme(document.documentElement.dataset.theme || "light");
+}
+
 /* ---------- Toast (substitui alert) ---------- */
 let toastTimer = null;
 function toast(text) {
   const el = $("toast");
+  if (!el) return;
   el.textContent = text;
   el.hidden = false;
   clearTimeout(toastTimer);
@@ -92,20 +160,35 @@ function toast(text) {
 }
 
 /* ---------- UI helpers ---------- */
-function setStatus(id, text) { $(id).textContent = text; }
 function fmtTime(ts) {
   return new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 function refreshAuthUI() {
-  $("authToggle").textContent = currentUser ? "Minha conta" : "Entrar";
-  $("signOut").hidden = !currentUser;
-  $("profilePanel").hidden = !currentUser;
-  if (currentProfile) {
+  renderChrome(); // nav reflete login (Perfil / Minha conta)
+  const authPanel = $("authPanel"), accountPanel = $("accountPanel");
+  if (authPanel && accountPanel) {
+    authPanel.hidden = !!currentUser;
+    accountPanel.hidden = !currentUser;
+    if (currentUser) {
+      $("accountEmail").textContent = currentUser.email || "";
+      const next = nextParam();
+      $("accountNextWrap").hidden = !next;
+      if (next) $("accountNext").href = next;
+    }
+  }
+  const profilePanel = $("profilePanel"), profileGate = $("profileGate");
+  if (profilePanel && profileGate) {
+    profilePanel.hidden = !currentUser;
+    profileGate.hidden = !!currentUser;
+  }
+  if (currentProfile && $("profileName")) {
     $("profileName").value = currentProfile.display_name || "";
     $("profileBio").value = currentProfile.bio || "";
     $("profileInterests").value = (currentProfile.interests || []).join(", ");
     $("profileCity").value = currentProfile.city || "";
   }
+  const startBtn = $("startDemo");
+  if (startBtn && !DEMO) startBtn.textContent = currentUser ? "Ver comunidades" : "Criar minha conta";
   updateProfilePreview();
 }
 
@@ -115,6 +198,7 @@ function initials(name) {
   return (parts[0][0] + (parts[1]?.[0] || "")).toUpperCase();
 }
 function updateProfilePreview() {
+  if (!$("profileName")) return;
   const name = $("profileName").value.trim();
   const fields = [name, $("profileBio").value.trim(), $("profileInterests").value.trim(), $("profileCity").value.trim()];
   const done = fields.filter(Boolean).length;
@@ -126,128 +210,255 @@ function updateProfilePreview() {
     : `Perfil ${pct}% completo — ${done === 0 ? "começa pelo nome de exibição" : "bio, interesses e cidade ajudam a puxar assunto (só o que você quiser mostrar)"}.`;
 }
 
-function renderCommunities() {
-  const q = communityFilter.trim().toLowerCase();
-  const visible = communities
-    .filter((c) => !q || `${c.name} ${c.description}`.toLowerCase().includes(q))
-    .sort((a, b) => (joinedIds.has(b.id) - joinedIds.has(a.id)) || a.name.localeCompare(b.name, "pt-BR"));
-  if (!visible.length) {
-    $("communityGrid").innerHTML = `<p class="muted">Nenhuma comunidade com “${esc(communityFilter)}” por aqui ainda. Tenta outro tema? 🔎</p>`;
-    return;
-  }
-  $("communityGrid").innerHTML = visible.map((c) => {
-    const joined = joinedIds.has(c.id);
-    const st = communityStats[c.id];
-    const stats = st ? `<div class="stats">${st.members != null ? `👥 ${st.members} ${st.members === 1 ? "pessoa" : "pessoas"}` : ""}${st.members != null && st.messages != null ? " · " : ""}${st.messages != null ? `💬 ${st.messages} ${st.messages === 1 ? "mensagem" : "mensagens"}` : ""}</div>` : "";
-    return `<article class="community ${joined ? "joined" : ""}">
-      <div class="icon" aria-hidden="true">${esc(c.icon || "💬")}</div>
-      <h3>${esc(c.name)}</h3>
-      <p>${esc(c.description)}</p>
-      ${stats}
-      <div class="meta">${joined ? "✅ Você participa" : "Aberta pra novos amigos"}</div>
-      <div class="row">
+function communityCard(c, preview) {
+  const joined = joinedIds.has(c.id);
+  const st = communityStats[c.id];
+  const stats = st ? `<div class="stats">${st.members != null ? `👥 ${st.members} ${st.members === 1 ? "pessoa" : "pessoas"}` : ""}${st.members != null && st.messages != null ? " · " : ""}${st.messages != null ? `💬 ${st.messages} ${st.messages === 1 ? "mensagem" : "mensagens"}` : ""}</div>` : "";
+  const actions = preview
+    ? `<div class="row"><a class="btn btn-primary btn-small" href="comunidades.html">Conhecer comunidades</a></div>`
+    : `<div class="row">
         <button class="btn btn-primary btn-small" data-open="${esc(c.id)}">Abrir conversa</button>
         <button class="btn ${joined ? "btn-danger" : "btn-secondary"} btn-small" data-toggle="${esc(c.id)}">${joined ? "Sair" : "Entrar"}</button>
-      </div>
-    </article>`;
-  }).join("");
-  document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => openChat(b.dataset.open)));
-  document.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => toggleJoin(b.dataset.toggle)));
+      </div>`;
+  return `<article class="community ${joined ? "joined" : ""}">
+    <div class="icon" aria-hidden="true">${esc(c.icon || "💬")}</div>
+    <h3>${esc(c.name)}</h3>
+    <p>${esc(c.description)}</p>
+    ${stats}
+    <div class="meta">${joined ? "✅ Você participa" : "Aberta pra novos amigos"}</div>
+    ${actions}
+  </article>`;
+}
+function sortedCommunities() {
+  return [...communities].sort((a, b) =>
+    (joinedIds.has(b.id) - joinedIds.has(a.id)) || a.name.localeCompare(b.name, "pt-BR"));
+}
+function renderCommunities() {
+  const grid = $("communityGrid");
+  if (grid) {
+    const q = communityFilter.trim().toLowerCase();
+    const visible = sortedCommunities()
+      .filter((c) => !q || `${c.name} ${c.description}`.toLowerCase().includes(q));
+    grid.innerHTML = visible.length
+      ? visible.map((c) => communityCard(c, false)).join("")
+      : `<p class="muted">Nenhuma comunidade com “${esc(communityFilter)}” por aqui ainda. Tenta outro tema? 🔎</p>`;
+    grid.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => openChat(b.dataset.open)));
+    grid.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => toggleJoin(b.dataset.toggle)));
+  }
+  const featured = $("featuredGrid");
+  if (featured) {
+    featured.innerHTML = sortedCommunities().slice(0, 3).map((c) => communityCard(c, true)).join("");
+  }
 }
 
-function renderMessages(messages) {
+/* ---------- Respostas (reply) ----------
+   Com a coluna messages.reply_to (schema.sql), a referência vai nela.
+   Sem a coluna, cai pra um marcador codificado no início do corpo:
+   [[reply:<id>|<autor>|<trecho>]] — o frontend lê os dois formatos. */
+const REPLY_MARKER = /^\[\[reply:([^|\]]+)\|([^|\]]*)\|([^\]]*)\]\]\n?/;
+function excerptOf(text, max = 90) {
+  const clean = String(text || "").replace(REPLY_MARKER, "").replace(/\s+/g, " ").trim();
+  return clean.length > max ? clean.slice(0, max - 1) + "…" : clean;
+}
+function normalizeMessage(m) {
+  const match = String(m.body || "").match(REPLY_MARKER);
+  if (match) {
+    return { ...m, body: m.body.slice(match[0].length),
+      reply: { id: match[1], author: match[2], excerpt: match[3] } };
+  }
+  return m;
+}
+function encodeReplyBody(body, reply) {
+  const author = String(reply.author || "Alguém").replace(/[|\]\n]/g, " ").slice(0, 40);
+  let excerpt = excerptOf(reply.excerpt, 80).replace(/[|\]\n]/g, " ");
+  let encoded = `[[reply:${reply.id}|${author}|${excerpt}]]\n${body}`;
+  if (encoded.length > 500) { // respeita o check de 500 chars do banco
+    excerpt = excerpt.slice(0, Math.max(0, excerpt.length - (encoded.length - 500)));
+    encoded = `[[reply:${reply.id}|${author}|${excerpt}]]\n${body}`;
+  }
+  return encoded.slice(0, 500);
+}
+function setReplyTo(msg) {
+  replyToMsg = msg ? { id: msg.id, author: msg.author || "Alguém", excerpt: excerptOf(msg.body) } : null;
+  const box = $("replyPreview");
+  if (box) {
+    box.hidden = !replyToMsg;
+    if (replyToMsg) {
+      $("replyPreviewAuthor").textContent = replyToMsg.author;
+      $("replyPreviewExcerpt").textContent = replyToMsg.excerpt;
+    }
+  }
+  if (replyToMsg) $("messageInput")?.focus();
+}
+function jumpToMessage(id) {
+  const el = document.getElementById("msg-" + id);
+  if (!el) return toast("A mensagem original não está nesta conversa carregada 😅");
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("highlight");
+  setTimeout(() => el.classList.remove("highlight"), 1800);
+}
+function scrollMessagesToBottom(smooth = true) {
+  const list = $("messageList");
+  if (!list) return;
+  list.scrollTo({ top: list.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  pendingNewCount = 0;
+  const pill = $("newMessagesBtn");
+  if (pill) pill.hidden = true;
+}
+function dayLabel(ts) {
+  const d = new Date(ts), now = new Date();
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((startOf(now) - startOf(d)) / 864e5);
+  if (diff === 0) return "Hoje";
+  if (diff === 1) return "Ontem";
+  return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+function timeLabel(ts) {
+  return new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function renderMessages(rawMessages) {
+  const list = $("messageList");
+  if (!list) return;
+  const messages = rawMessages.map(normalizeMessage);
+  const byId = new Map(messages.map((m) => [String(m.id), m]));
   const visible = messages.filter((m) => !blockedIds.has(m.author_id));
-  $("messageList").innerHTML = visible.length ? visible.map((m) => {
-    const mine = currentUser && m.author_id === currentUser.id;
-    return `<div class="message ${mine ? "mine" : ""}">
-      <span class="who">${esc(m.author || "Alguém")}</span><span class="when">${fmtTime(m.created_at)}</span>
-      <p>${esc(m.body)}</p>
-      ${mine ? "" : `<div class="actions">
-        <button data-report="${esc(m.id)}" data-author="${esc(m.author_id)}" aria-label="Denunciar mensagem de ${esc(m.author || "outra pessoa")}">Denunciar</button>
-        <button data-block="${esc(m.author_id)}" aria-label="Bloquear ${esc(m.author || "esta pessoa")}">Bloquear</button>
-      </div>`}
+
+  // Posição de leitura: só rola sozinho se a pessoa já está perto do fim.
+  const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
+  const prevScrollTop = list.scrollTop;
+  const isFirstRender = renderedMsgCount === 0;
+  const added = Math.max(0, visible.length - renderedMsgCount);
+  renderedMsgCount = visible.length;
+
+  let html = "";
+  let prev = null;
+  for (const m of visible) {
+    const mine = !!(currentUser && m.author_id === currentUser.id);
+    const sameDay = prev && dayLabel(prev.created_at) === dayLabel(m.created_at);
+    if (!sameDay) html += `<div class="date-sep" role="separator"><span>${esc(dayLabel(m.created_at))}</span></div>`;
+    const grouped = sameDay && prev.author_id === m.author_id &&
+      new Date(m.created_at) - new Date(prev.created_at) < 5 * 60 * 1000;
+    const reply = m.reply || (m.reply_to ? (() => {
+      const orig = byId.get(String(m.reply_to));
+      return { id: m.reply_to, author: orig?.author || "mensagem original", excerpt: orig ? excerptOf(orig.body) : "" };
+    })() : null);
+    const quote = reply ? `<button type="button" class="quote" data-jump="${esc(reply.id)}" aria-label="Ir para a mensagem de ${esc(reply.author)}">
+        <span class="quote-author">↩️ ${esc(reply.author)}</span>
+        ${reply.excerpt ? `<span class="quote-excerpt">${esc(reply.excerpt)}</span>` : ""}
+      </button>` : "";
+    html += `<div class="msg-row ${mine ? "mine" : ""} ${grouped ? "grouped" : ""}" id="msg-${esc(m.id)}">
+      <div class="message ${mine ? "mine" : ""}">
+        ${grouped ? "" : `<span class="who">${esc(mine ? "Você" : (m.author || "Alguém"))}</span>`}
+        ${quote}
+        <p>${esc(m.body)} <span class="when">${timeLabel(m.created_at)}</span></p>
+        <div class="actions">
+          <button data-reply="${esc(m.id)}" aria-label="Responder a ${esc(m.author || "esta mensagem")}">Responder</button>
+          ${mine ? "" : `<button data-report="${esc(m.id)}" data-author="${esc(m.author_id)}" aria-label="Denunciar mensagem de ${esc(m.author || "outra pessoa")}">Denunciar</button>
+          <button data-block="${esc(m.author_id)}" aria-label="Bloquear ${esc(m.author || "esta pessoa")}">Bloquear</button>`}
+        </div>
+      </div>
     </div>`;
-  }).join("") : `<p class="muted">Ainda sem mensagens por aqui. Que tal ser a primeira pessoa a puxar o assunto? 👋</p>`;
-  $("messageList").scrollTop = $("messageList").scrollHeight;
-  document.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", () => {
+    prev = m;
+  }
+  list.innerHTML = visible.length ? html
+    : `<p class="muted">Ainda sem mensagens por aqui. Que tal ser a primeira pessoa a puxar o assunto? 👋</p>`;
+
+  list.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
+    const m = byId.get(b.dataset.reply);
+    if (m) setReplyTo(m);
+  }));
+  list.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => jumpToMessage(b.dataset.jump)));
+  list.querySelectorAll("[data-report]").forEach((b) => b.addEventListener("click", () => {
     reportTarget = { messageId: b.dataset.report, authorId: b.dataset.author };
     setStatus("reportStatus", "");
-    $("reportDialog").showModal();
+    $("reportDialog")?.showModal();
   }));
-  document.querySelectorAll("[data-block]").forEach((b) => b.addEventListener("click", () => blockUser(b.dataset.block)));
+  list.querySelectorAll("[data-block]").forEach((b) => b.addEventListener("click", () => blockUser(b.dataset.block)));
+
+  if (isFirstRender || forceScrollBottom || nearBottom) {
+    scrollMessagesToBottom(!isFirstRender);
+    forceScrollBottom = false;
+  } else {
+    list.scrollTop = prevScrollTop; // mantém onde a pessoa estava lendo
+    if (added > 0) {
+      pendingNewCount += added;
+      const pill = $("newMessagesBtn");
+      if (pill) {
+        pill.textContent = `↓ ${pendingNewCount} ${pendingNewCount === 1 ? "mensagem nova" : "mensagens novas"}`;
+        pill.hidden = false;
+      }
+    }
+  }
 }
 
 /* ---------- Ações (demo + real) ---------- */
-async function requireLogin() {
+// Redireciona pra página certa quando falta login/perfil. Retorna true se pode continuar.
+function requireLogin(next) {
   if (currentUser) return true;
-  $("authPanel").hidden = false;
-  $("authPanel").scrollIntoView({ behavior: "smooth" });
-  setStatus("authStatus", DEMO ? "Na demo, entre com qualquer e-mail pra testar 😄" : "Entre ou crie sua conta pra continuar.");
+  goWithFlash(`entrar.html?next=${encodeURIComponent(next || currentPath())}`,
+    DEMO ? "Na demo, entre com qualquer e-mail pra testar 😄" : "Entre ou crie sua conta pra continuar 👋");
+  return false;
+}
+function requireProfile(next) {
+  if (DEMO || currentProfile) return true;
+  goWithFlash(`perfil.html?next=${encodeURIComponent(next || currentPath())}`,
+    "Antes de entrar numa comunidade, salva seu perfil rapidinho aqui 👇");
   return false;
 }
 
 async function toggleJoin(communityId) {
-  if (!(await requireLogin())) return;
-  if (!DEMO && !currentProfile) {
-    $("profilePanel").hidden = false;
-    $("profilePanel").scrollIntoView({ behavior: "smooth" });
-    setStatus("profileStatus", "Antes de entrar numa comunidade, salva seu perfil rapidinho aqui 👇");
-    return;
-  }
+  if (!requireLogin()) return false;
+  if (!requireProfile(`comunidade.html?id=${encodeURIComponent(communityId)}`)) return false;
   const joined = joinedIds.has(communityId);
   if (DEMO) {
     demo.joined = joined ? demo.joined.filter((id) => id !== communityId) : [...demo.joined, communityId];
     joinedIds = new Set(demo.joined); saveDemo();
   } else if (joined) {
     const { error } = await sb.from("memberships").delete().eq("user_id", currentUser.id).eq("community_id", communityId);
-    if (error) return toast("Não consegui sair da comunidade: " + error.message);
+    if (error) { toast("Não consegui sair da comunidade: " + error.message); return false; }
     joinedIds.delete(communityId);
   } else {
     const { error } = await sb.from("memberships").insert({ user_id: currentUser.id, community_id: communityId });
-    if (error) return toast("Não consegui entrar na comunidade: " + error.message);
+    if (error) { toast("Não consegui entrar na comunidade: " + error.message); return false; }
     joinedIds.add(communityId);
   }
   await loadCommunityStats();
   renderCommunities();
+  return true;
 }
 
 async function openChat(communityId) {
-  if (!(await requireLogin())) return;
-  if (!joinedIds.has(communityId)) await toggleJoin(communityId);
-  if (!joinedIds.has(communityId)) return;
-  openCommunity = communities.find((c) => c.id === communityId);
-  $("chatPanel").hidden = false;
-  $("chatTitle").textContent = `${openCommunity.icon || "💬"} ${openCommunity.name}`;
-  $("chatDescription").textContent = openCommunity.description;
-  const chips = ICEBREAKERS[openCommunity.slug || openCommunity.id] || ICEBREAKERS_GENERIC;
-  $("icebreakers").innerHTML = chips.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join("");
-  document.querySelectorAll("#icebreakers .chip").forEach((b) => b.addEventListener("click", () => {
-    $("messageInput").value = b.textContent;
-    updateCharCounter();
-    $("messageInput").focus();
-  }));
-  await loadMessages();
-  $("chatPanel").scrollIntoView({ behavior: "smooth" });
-  if (!DEMO) subscribeRealtime(communityId);
+  const target = `comunidade.html?id=${encodeURIComponent(communityId)}`;
+  if (!requireLogin(target)) return;
+  if (!requireProfile(target)) return;
+  if (!joinedIds.has(communityId) && !(await toggleJoin(communityId))) return;
+  location.href = target;
 }
 
 function updateCharCounter() {
-  const n = $("messageInput").value.length;
-  const el = $("charCounter");
+  const input = $("messageInput"), el = $("charCounter");
+  if (!input || !el) return;
+  const n = input.value.length;
   el.textContent = `${n}/500`;
   el.classList.toggle("near", n >= 450);
 }
 
 async function loadMessages() {
-  if (!openCommunity) return;
+  if (!openCommunity || !$("messageList")) return;
   if (DEMO) return renderMessages(demo.messages[openCommunity.id] || []);
-  $("messageList").innerHTML = `<p class="muted">Carregando a conversa… 💬</p>`;
-  const { data, error } = await sb
-    .from("messages")
-    .select("id, author_id, body, created_at, profiles(display_name)")
+  if (renderedMsgCount === 0) $("messageList").innerHTML = `<p class="muted">Carregando a conversa… 💬</p>`;
+  const query = (cols) => sb.from("messages").select(cols)
     .eq("community_id", openCommunity.id)
     .order("created_at", { ascending: true })
     .limit(200);
+  let { data, error } = replyColumn === false
+    ? await query("id, author_id, body, created_at, profiles(display_name)")
+    : await query("id, author_id, body, created_at, reply_to, profiles(display_name)");
+  if (error && replyColumn !== false) { // banco ainda sem a coluna reply_to
+    replyColumn = false;
+    ({ data, error } = await query("id, author_id, body, created_at, profiles(display_name)"));
+  } else if (!error) replyColumn = true;
   if (error) return renderMessages([]);
   renderMessages(data.map((m) => ({ ...m, author: m.profiles?.display_name })));
 }
@@ -263,9 +474,12 @@ function subscribeRealtime(communityId) {
 }
 
 async function sendMessage(body) {
+  const reply = replyToMsg;
+  setReplyTo(null);
+  forceScrollBottom = true;
   if (DEMO) {
     const list = demo.messages[openCommunity.id] ||= [];
-    list.push({ id: "m" + Date.now(), author_id: currentUser.id, author: currentProfile?.display_name || "Você", body, created_at: Date.now() });
+    list.push({ id: "m" + Date.now(), author_id: currentUser.id, author: currentProfile?.display_name || "Você", body, created_at: Date.now(), ...(reply ? { reply } : {}) });
     saveDemo(); renderMessages(list);
     setTimeout(() => {
       list.push({ id: "m" + (Date.now() + 1), author_id: "demo-lu", author: "Lu", body: DEMO_REPLIES[Math.floor(Math.random() * DEMO_REPLIES.length)], created_at: Date.now() });
@@ -273,8 +487,15 @@ async function sendMessage(body) {
     }, 1200);
     return;
   }
-  const { error } = await sb.from("messages").insert({ community_id: openCommunity.id, author_id: currentUser.id, body });
-  if (error) toast("Não consegui enviar: " + error.message);
+  const base = { community_id: openCommunity.id, author_id: currentUser.id };
+  let { error } = reply && replyColumn !== false
+    ? await sb.from("messages").insert({ ...base, body, reply_to: reply.id })
+    : await sb.from("messages").insert({ ...base, body: reply ? encodeReplyBody(body, reply) : body });
+  if (error && reply && replyColumn !== false && /reply_to|column|schema/i.test(error.message || "")) {
+    replyColumn = false; // banco ainda sem a coluna: codifica no corpo
+    ({ error } = await sb.from("messages").insert({ ...base, body: encodeReplyBody(body, reply) }));
+  } else if (!error && reply) replyColumn = true;
+  if (error) { forceScrollBottom = false; toast("Não consegui enviar: " + error.message); }
   else loadMessages();
 }
 
@@ -302,6 +523,9 @@ async function submitReport(reason) {
 }
 
 /* ---------- Auth + perfil ---------- */
+function afterLoginTarget() {
+  return nextParam() || (currentProfile ? "comunidades.html" : "perfil.html");
+}
 async function handleAuth(mode, email, password) {
   if (DEMO) {
     demo.user = { id: "demo-voce", email };
@@ -309,8 +533,7 @@ async function handleAuth(mode, email, password) {
     saveDemo();
     currentUser = demo.user; currentProfile = demo.profile;
     joinedIds = new Set(demo.joined); blockedIds = new Set(demo.blocks);
-    setStatus("authStatus", "Pronto! Você entrou na demo 🎉 Agora monte seu perfil aqui embaixo.");
-    refreshAuthUI(); renderCommunities();
+    goWithFlash(afterLoginTarget(), "Pronto! Você entrou na demo 🎉");
     return;
   }
   const fn = mode === "signup" ? "signUp" : "signInWithPassword";
@@ -319,9 +542,8 @@ async function handleAuth(mode, email, password) {
   if (mode === "signup" && !data.session) {
     return setStatus("authStatus", "Conta criada! Confirme pelo link que chegou no seu e-mail e depois entre aqui.");
   }
-  setStatus("authStatus", "Bem-vindo(a) ao Chega Mais! 👋");
-  await initTheme();
-loadSession();
+  await loadSession();
+  goWithFlash(afterLoginTarget(), "Bem-vindo(a) ao Chega Mais! 👋");
 }
 
 async function loadSession() {
@@ -330,8 +552,14 @@ async function loadSession() {
     joinedIds = new Set(demo.joined); blockedIds = new Set(demo.blocks);
     communities = DEMO_COMMUNITIES;
   } else {
+    // getSession() também processa o hash do link de confirmação de e-mail
+    // (detectSessionInUrl é o padrão do supabase-js), mesmo caindo na home.
     const { data: { session } } = await sb.auth.getSession();
     currentUser = session?.user ? { id: session.user.id, email: session.user.email } : null;
+    if (location.hash.includes("access_token")) {
+      history.replaceState(null, "", location.pathname + location.search);
+      if (currentUser) setTimeout(() => toast("E-mail confirmado! Bem-vindo(a) ao Chega Mais 🎉"), 300);
+    }
     const { data: comms, error: commsError } = await sb.from("communities").select("*").order("name");
     communities = comms || [];
     if (commsError || !communities.length) {
@@ -346,6 +574,8 @@ async function loadSession() {
       currentProfile = profile;
       joinedIds = new Set((memberships || []).map((m) => m.community_id));
       blockedIds = new Set((blocks || []).map((b) => b.blocked_id));
+    } else {
+      currentProfile = null; joinedIds = new Set(); blockedIds = new Set();
     }
   }
   await loadCommunityStats();
@@ -383,54 +613,91 @@ async function saveProfile(profile) {
     if (error) return setStatus("profileStatus", "Erro ao salvar: " + error.message);
     currentProfile = profile;
   }
-  setStatus("profileStatus", "Perfil salvo ✅ Agora é só escolher uma comunidade e chegar mais.");
+  const next = nextParam();
+  if (next) goWithFlash(next, "Perfil salvo ✅ Agora é só chegar mais.");
+  else setStatus("profileStatus", "Perfil salvo ✅ Agora é só escolher uma comunidade e chegar mais.");
 }
 
-/* ---------- Ligação dos eventos ---------- */
-$("demoBanner").hidden = !DEMO;
-if (!DEMO) {
-  $("authHint").textContent = "Use e-mail e senha. Se for sua primeira vez, crie a conta e confirme pelo e-mail.";
-  $("startDemo").textContent = "Criar minha conta";
-}
-
-$("startDemo").addEventListener("click", async () => {
-  if (DEMO && !currentUser) {
-    $("authPanel").hidden = false;
-    $("authEmail").value = "voce@exemplo.com";
-    $("authPassword").value = "demo123";
-    await handleAuth("login", "voce@exemplo.com", "demo123");
-    document.getElementById("comunidades").scrollIntoView({ behavior: "smooth" });
-    return;
+/* ---------- Página da comunidade (chat) ---------- */
+async function initCommunityPage() {
+  const id = new URLSearchParams(location.search).get("id");
+  const gate = $("chatGate"), panel = $("chatPanel");
+  const showGate = (title, text, actionLabel, actionHref) => {
+    panel.hidden = true; gate.hidden = false;
+    $("gateTitle").textContent = title;
+    $("gateText").textContent = text;
+    const a = $("gateAction");
+    a.textContent = actionLabel; a.href = actionHref;
+  };
+  openCommunity = communities.find((c) => c.id === id) || null;
+  if (!openCommunity) {
+    document.title = "Comunidade não encontrada — Chega Mais";
+    return showGate("Ops, essa comunidade não existe 😅",
+      "O link pode estar incompleto ou a comunidade mudou de nome. Dá uma olhada nas comunidades que estão rolando:",
+      "Ver comunidades", "comunidades.html");
   }
+  document.title = `${openCommunity.name} — Chega Mais`;
+  const target = `comunidade.html?id=${encodeURIComponent(openCommunity.id)}`;
   if (!currentUser) {
-    $("authPanel").hidden = false;
-    $("authPanel").scrollIntoView({ behavior: "smooth" });
+    return showGate(`Chega mais em ${openCommunity.icon || "💬"} ${openCommunity.name}!`,
+      "Pra ver e participar da conversa, entra na sua conta (ou cria uma rapidinho).",
+      "Entrar ou criar conta", `entrar.html?next=${encodeURIComponent(target)}`);
+  }
+  if (!DEMO && !currentProfile) {
+    return showGate("Falta só seu perfil 👋",
+      "Salva seu perfil rapidinho pra galera saber como te chamar, e aí a conversa abre.",
+      "Montar meu perfil", `perfil.html?next=${encodeURIComponent(target)}`);
+  }
+  if (!joinedIds.has(openCommunity.id) && !(await toggleJoin(openCommunity.id))) {
+    return showGate("Não consegui te colocar na comunidade 😅",
+      "Algo falhou ao entrar. Tenta de novo pela lista de comunidades:",
+      "Ver comunidades", "comunidades.html");
+  }
+  gate.hidden = true; panel.hidden = false;
+  $("chatTitle").textContent = `${openCommunity.icon || "💬"} ${openCommunity.name}`;
+  $("chatDescription").textContent = openCommunity.description;
+  const chips = ICEBREAKERS[openCommunity.slug || openCommunity.id] || ICEBREAKERS_GENERIC;
+  $("icebreakers").innerHTML = chips.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join("");
+  document.querySelectorAll("#icebreakers .chip").forEach((b) => b.addEventListener("click", () => {
+    $("messageInput").value = b.textContent;
+    updateCharCounter();
+    $("messageInput").focus();
+  }));
+  await loadMessages();
+  if (!DEMO) subscribeRealtime(openCommunity.id);
+}
+
+/* ---------- Ligação dos eventos (só o que existe na página) ---------- */
+renderChrome();
+initTheme();
+if (!DEMO) setStatus("authHint", "Use e-mail e senha. Se for sua primeira vez, crie a conta e confirme pelo e-mail.");
+
+on("startDemo", "click", async () => {
+  if (DEMO && !currentUser) {
+    await handleAuth("login", "voce@exemplo.com", "demo123"); // entra na demo e vai pras comunidades
     return;
   }
-  document.getElementById("comunidades").scrollIntoView({ behavior: "smooth" });
+  location.href = currentUser ? "comunidades.html" : "entrar.html";
 });
-$("themeToggle").addEventListener("click", () => {
-  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-});
-$("communitySearch").addEventListener("input", (e) => { communityFilter = e.target.value; renderCommunities(); });
-$("messageInput").addEventListener("input", updateCharCounter);
+on("communitySearch", "input", (e) => { communityFilter = e.target.value; renderCommunities(); });
+on("messageInput", "input", updateCharCounter);
+on("newMessagesBtn", "click", () => scrollMessagesToBottom(true));
+on("replyCancel", "click", () => setReplyTo(null));
+on("messageInput", "keydown", (e) => { if (e.key === "Escape" && replyToMsg) setReplyTo(null); });
 ["profileName", "profileBio", "profileInterests", "profileCity"].forEach((id) =>
-  $(id).addEventListener("input", updateProfilePreview));
-$("authToggle").addEventListener("click", () => {
-  $("authPanel").hidden = !$("authPanel").hidden;
-  $("authToggle").setAttribute("aria-expanded", String(!$("authPanel").hidden));
-});
-$("authForm").addEventListener("submit", (e) => {
+  on(id, "input", updateProfilePreview));
+on("authForm", "submit", (e) => {
   e.preventDefault();
   handleAuth(e.submitter?.dataset.mode || "login", $("authEmail").value.trim(), $("authPassword").value);
 });
-$("signOut").addEventListener("click", async () => {
+on("signOut", "click", async () => {
   if (DEMO) { demo.user = null; saveDemo(); } else await sb.auth.signOut();
   currentUser = null; currentProfile = null; joinedIds = new Set(); blockedIds = new Set();
-  $("chatPanel").hidden = true;
+  await loadCommunityStats();
   refreshAuthUI(); renderCommunities();
+  toast("Você saiu da conta. Até logo! 👋");
 });
-$("profileForm").addEventListener("submit", (e) => {
+on("profileForm", "submit", (e) => {
   e.preventDefault();
   saveProfile({
     display_name: $("profileName").value.trim(),
@@ -439,7 +706,7 @@ $("profileForm").addEventListener("submit", (e) => {
     city: $("profileCity").value.trim() || null
   });
 });
-$("messageForm").addEventListener("submit", (e) => {
+on("messageForm", "submit", (e) => {
   e.preventDefault();
   const body = $("messageInput").value.trim();
   if (!body || !openCommunity) return;
@@ -447,17 +714,26 @@ $("messageForm").addEventListener("submit", (e) => {
   updateCharCounter();
   sendMessage(body);
 });
-$("leaveChat").addEventListener("click", () => {
-  $("chatPanel").hidden = true; openCommunity = null;
-  if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+on("leaveCommunity", "click", async () => {
+  if (!openCommunity) return;
+  if (await toggleJoin(openCommunity.id)) {
+    goWithFlash("comunidades.html", `Você saiu de ${openCommunity.name}. Pode voltar quando quiser 👋`);
+  }
 });
-$("reportForm").addEventListener("submit", async (e) => {
+on("reportForm", "submit", async (e) => {
   if (e.submitter?.id === "reportCancel") return;
   e.preventDefault();
   if (await submitReport($("reportReason").value)) {
     setStatus("reportStatus", "Denúncia enviada. Obrigado por cuidar da comunidade 💛");
-    setTimeout(() => $("reportDialog").close(), 900);
+    setTimeout(() => $("reportDialog")?.close(), 900);
   }
 });
+addEventListener("pagehide", () => {
+  if (realtimeChannel && sb) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+});
 
-loadSession();
+(async () => {
+  await loadSession();
+  showFlash();
+  if (PAGE === "comunidade") await initCommunityPage();
+})();

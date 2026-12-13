@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Entrar — Chega Mais</title>
+  <meta name="description" content="Entre ou crie sua conta no Chega Mais: amizade pelo interesse em comum, não namoro." />
+  <meta name="theme-color" content="#6c4cf1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Chega Mais" />
+  <meta property="og:title" content="Entrar — Chega Mais" />
+  <meta property="og:description" content="Entre ou crie sua conta e chegue mais nas comunidades por tema." />
+  <meta property="og:url" content="https://chega-mais-red.vercel.app/entrar.html" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%91%8B%3C/text%3E%3C/svg%3E" />
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("chegaMaisTheme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="entrar">
+  <div id="siteHeader"></div>
+
+  <main>
+    <section id="authPanel" class="card narrow">
+      <h1>Entrar ou criar conta</h1>
+      <p class="muted" id="authHint">Use e-mail e senha. Na demo, qualquer e-mail funciona e nada sai do seu navegador.</p>
+      <form id="authForm">
+        <label>E-mail <input id="authEmail" type="email" required autocomplete="email" placeholder="voce@email.com" /></label>
+        <label>Senha <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="mínimo 6 caracteres" /></label>
+        <div class="row">
+          <button class="btn btn-primary" type="submit" data-mode="login">Entrar</button>
+          <button class="btn btn-secondary" type="submit" data-mode="signup">Criar conta</button>
+        </div>
+      </form>
+      <p id="authStatus" class="status" role="status"></p>
+      <p class="muted small">Ao criar conta, você concorda com as <a href="regras.html">regras da casa</a>: amizade, não namoro. 💛</p>
+    </section>
+
+    <section id="accountPanel" class="card narrow" hidden>
+      <h1>Minha conta</h1>
+      <p class="muted">Você entrou como <strong id="accountEmail"></strong> 👋</p>
+      <div class="row">
+        <a class="btn btn-primary" href="comunidades.html">Ver comunidades</a>
+        <a class="btn btn-secondary" href="perfil.html">Meu perfil</a>
+      </div>
+      <p id="accountNextWrap" hidden><a id="accountNext" class="btn btn-secondary" href="comunidades.html">Continuar de onde parei →</a></p>
+      <button id="signOut" class="btn btn-ghost" type="button">Sair da conta</button>
+    </section>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

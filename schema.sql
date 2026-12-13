@@ -44,6 +44,14 @@ create table if not exists public.messages (
 create index if not exists messages_community_created_idx
   on public.messages (community_id, created_at);
 
+-- Responder a uma mensagem específica (aditivo; o frontend funciona sem
+-- esta coluna via fallback codificado no corpo, mas com ela fica limpo).
+-- Para aplicar num banco já existente, rode só estas duas linhas:
+alter table public.messages
+  add column if not exists reply_to uuid references public.messages (id) on delete set null;
+create index if not exists messages_reply_to_idx
+  on public.messages (reply_to);
+
 -- Denúncias para a moderação
 create table if not exists public.reports (
   id uuid primary key default gen_random_uuid(),

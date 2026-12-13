@@ -97,3 +97,52 @@ input,textarea,select{background:var(--input-bg);color:var(--ink)}
 .progress>div{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:999px;transition:width .3s}
 
 [hidden]{display:none !important}
+
+/* --- Multipágina: nav ativa, páginas dedicadas --- */
+.topbar nav a.active{color:var(--accent);border-bottom:3px solid var(--accent2);padding-bottom:2px}
+.topbar nav a.btn{border-bottom:0}
+h1{line-height:1.15}
+.section-head h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:0 0 10px}
+.narrow{max-width:640px;margin-left:auto;margin-right:auto}
+.center{text-align:center}
+.back-link{margin:6px 0 0;font-weight:700}
+.back-link a{text-decoration:none}
+.chat-head h1{margin:0;font-size:1.7rem}
+.footer-nav{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.footer-nav a{text-decoration:none;font-weight:600}
+.steps .step .icon{font-size:1.8rem}
+@media (max-width:640px){
+  .topbar{flex-wrap:wrap;gap:6px 12px;padding:12px 16px}
+  .topbar nav{gap:12px;flex-wrap:wrap}
+  .topbar nav a{display:inline-block;font-size:.95rem}
+  .hero{padding-top:28px}
+}
+
+/* --- Chat: agrupamento, datas, respostas, pill de novas --- */
+.messages-wrap{position:relative}
+.messages{max-height:min(58vh,560px);gap:3px;padding:16px 14px}
+.msg-row{display:flex;margin-top:10px;scroll-margin:90px;border-radius:14px}
+.msg-row.mine{justify-content:flex-end}
+.msg-row.grouped{margin-top:3px}
+.msg-row .message{max-width:min(78%,560px)}
+.message .who{display:block;margin-bottom:2px}
+.message p{margin:2px 0;overflow-wrap:anywhere}
+.message .when{white-space:nowrap}
+.message .actions{opacity:0;transition:opacity .15s}
+.msg-row:hover .actions,.msg-row:focus-within .actions{opacity:1}
+@media (hover:none){.message .actions{opacity:.75}}
+.date-sep{display:flex;align-items:center;gap:12px;margin:16px 0 4px;color:var(--muted);font-size:.82rem;font-weight:700}
+.date-sep::before,.date-sep::after{content:"";flex:1;border-top:1px solid var(--border)}
+.date-sep span{background:var(--card);border:1px solid var(--border);border-radius:999px;padding:2px 12px}
+.quote{display:block;width:100%;text-align:left;background:rgba(108,76,241,.10);border:0;border-left:4px solid var(--accent);border-radius:8px;padding:6px 10px;margin:4px 0 6px;cursor:pointer;font:inherit;color:inherit}
+.quote:hover{background:rgba(108,76,241,.18)}
+.quote-author{display:block;font-weight:800;font-size:.82rem;color:var(--accent)}
+.quote-excerpt{display:block;font-size:.88rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg-row.highlight .message{outline:3px solid var(--accent2);outline-offset:2px;transition:outline-color .3s}
+.new-messages-pill{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:var(--accent);color:#fff;border:0;border-radius:999px;padding:9px 18px;font-weight:800;cursor:pointer;box-shadow:0 8px 22px rgba(36,32,56,.28);z-index:3}
+.reply-preview{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--input-bg);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:12px;padding:8px 12px;margin-top:12px}
+.reply-preview-text{display:flex;flex-direction:column;min-width:0}
+.reply-preview-label{font-size:.85rem;font-weight:700}
+.reply-preview-excerpt{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.message-form{position:sticky;bottom:12px;background:var(--card);padding:10px;border:1px solid var(--border);border-radius:16px;box-shadow:0 8px 24px rgba(36,32,56,.10);margin-top:12px;align-items:center}
+@media (max-width:640px){.msg-row .message{max-width:90%}.messages{max-height:56vh;padding:12px 10px}}

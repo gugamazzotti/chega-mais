@@ -29,7 +29,12 @@ os limites atuais antes de lançar.
 
 | Arquivo | O que é |
 | --- | --- |
-| `index.html` | Página única do site |
+| `index.html` | Página inicial (hero, como funciona, destaques) |
+| `comunidades.html` | Lista de comunidades com busca, contadores, entrar/sair |
+| `comunidade.html?id=...` | Chat de uma comunidade (respostas a mensagens, quebra-gelos) |
+| `entrar.html` | Login/cadastro e conta |
+| `perfil.html` | Edição do perfil |
+| `regras.html` | Regras da casa |
 | `styles.css` | Visual |
 | `app.js` | Lógica: demo, auth, perfil, comunidades, chat, bloquear/denunciar |
 | `config.js` | Suas chaves públicas do Supabase (vazio = modo demo) |

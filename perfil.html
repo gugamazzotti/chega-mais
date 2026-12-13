@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meu perfil — Chega Mais</title>
+  <meta name="description" content="Seu perfil no Chega Mais: como a galera te conhece nas comunidades." />
+  <meta name="theme-color" content="#6c4cf1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Chega Mais" />
+  <meta property="og:title" content="Meu perfil — Chega Mais" />
+  <meta property="og:description" content="Monte seu perfil e chegue mais nas comunidades por tema." />
+  <meta property="og:url" content="https://chega-mais-red.vercel.app/perfil.html" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%91%8B%3C/text%3E%3C/svg%3E" />
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("chegaMaisTheme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="perfil">
+  <div id="siteHeader"></div>
+
+  <main>
+    <section id="profileGate" class="card narrow center" hidden>
+      <h1>Seu perfil te espera 👋</h1>
+      <p class="muted">Pra montar seu perfil, primeiro entra na sua conta — é rapidinho.</p>
+      <p><a class="btn btn-primary" href="entrar.html?next=perfil.html">Entrar ou criar conta</a></p>
+    </section>
+
+    <section id="profilePanel" class="card narrow" hidden>
+      <h1>Seu perfil</h1>
+      <div class="profile-head">
+        <div id="profileAvatar" class="avatar" aria-hidden="true">?</div>
+        <div>
+          <p id="profileCompleteness" class="muted small" role="status"></p>
+          <div class="progress" aria-hidden="true"><div id="profileProgress"></div></div>
+        </div>
+      </div>
+      <form id="profileForm">
+        <label>Nome de exibição <input id="profileName" required maxlength="40" placeholder="Como quer ser chamado(a)?" /></label>
+        <label>Bio curta <textarea id="profileBio" rows="3" maxlength="240" placeholder="Ex.: curto RPG, café e conversas sem pressa."></textarea></label>
+        <label>Interesses (separados por vírgula) <input id="profileInterests" placeholder="games, música, livros" /></label>
+        <label>Cidade (opcional) <input id="profileCity" maxlength="60" placeholder="Só se quiser mostrar" /></label>
+        <button class="btn btn-primary" type="submit">Salvar perfil</button>
+      </form>
+      <p id="profileStatus" class="status" role="status"></p>
+      <p class="muted small">Pronto? <a href="comunidades.html">Escolhe uma comunidade e chega mais →</a></p>
+    </section>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
