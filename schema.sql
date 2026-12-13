@@ -126,3 +126,15 @@ create policy "ver proprias denuncias" on public.reports
 create policy "gerenciar proprios bloqueios" on public.blocks
   for all to authenticated
   using (auth.uid() = blocker_id) with check (auth.uid() = blocker_id);
+
+-- Chat em tempo real: publica inserts de mensagens via Realtime.
+alter publication supabase_realtime add table public.messages;
+
+-- Privilégios de acesso via API (as políticas RLS acima filtram as linhas).
+grant usage on schema public to anon, authenticated;
+grant select on public.communities to anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, delete on public.memberships to authenticated;
+grant select, insert on public.messages to authenticated;
+grant select, insert on public.reports to authenticated;
+grant select, insert, update, delete on public.blocks to authenticated;
