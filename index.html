@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chega Mais — amizade pelo interesse em comum</title>
+  <meta name="description" content="Conheça pessoas conversando sobre o que você curte. Amizade, não namoro." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#">👋 Chega Mais</a>
+    <nav>
+      <a href="#comunidades">Comunidades</a>
+      <a href="#regras">Regras</a>
+      <button id="authToggle" class="btn btn-ghost" type="button">Entrar</button>
+    </nav>
+  </header>
+
+  <div id="demoBanner" class="demo-banner" hidden>
+    🧪 <strong>Modo demo:</strong> você está testando com dados de exemplo, salvos só neste navegador. Nada aqui é público ainda.
+  </div>
+
+  <main>
+    <section class="hero">
+      <h1>Conheça gente pelo assunto, não pelo “oi, sumido(a)”.</h1>
+      <p class="lead">O Chega Mais é um site de <strong>amizade</strong> — não é namoro. Você cria um perfil, entra em comunidades por tema e conversa sobre o que curte. O assunto puxa a conversa, e a amizade vem no ritmo dela.</p>
+      <div class="hero-actions">
+        <button id="startDemo" class="btn btn-primary" type="button">Testar a demo agora</button>
+        <a class="btn btn-secondary" href="#comunidades">Ver comunidades</a>
+      </div>
+      <ul class="hero-points">
+        <li>🎮 Temas que você já curte</li>
+        <li>💬 Conversa dentro da comunidade</li>
+        <li>🛡️ Bloquear e denunciar desde o dia um</li>
+      </ul>
+    </section>
+
+    <section id="authPanel" class="card" hidden>
+      <h2>Entrar ou criar conta</h2>
+      <p class="muted" id="authHint">Use e-mail e senha. Na demo, qualquer e-mail funciona e nada sai do seu navegador.</p>
+      <form id="authForm">
+        <label>E-mail <input id="authEmail" type="email" required autocomplete="email" placeholder="voce@email.com" /></label>
+        <label>Senha <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="mínimo 6 caracteres" /></label>
+        <div class="row">
+          <button class="btn btn-primary" type="submit" data-mode="login">Entrar</button>
+          <button class="btn btn-secondary" type="submit" data-mode="signup">Criar conta</button>
+        </div>
+      </form>
+      <p id="authStatus" class="status" role="status"></p>
+      <button id="signOut" class="btn btn-ghost" type="button" hidden>Sair da conta</button>
+    </section>
+
+    <section id="profilePanel" class="card" hidden>
+      <h2>Seu perfil</h2>
+      <form id="profileForm">
+        <label>Nome de exibição <input id="profileName" required maxlength="40" placeholder="Como quer ser chamado(a)?" /></label>
+        <label>Bio curta <textarea id="profileBio" rows="3" maxlength="240" placeholder="Ex.: curto RPG, café e conversas sem pressa."></textarea></label>
+        <label>Interesses (separados por vírgula) <input id="profileInterests" placeholder="games, música, livros" /></label>
+        <label>Cidade (opcional) <input id="profileCity" maxlength="60" placeholder="Só se quiser mostrar" /></label>
+        <button class="btn btn-primary" type="submit">Salvar perfil</button>
+      </form>
+      <p id="profileStatus" class="status" role="status"></p>
+    </section>
+
+    <section id="comunidades">
+      <div class="section-head">
+        <h2>Comunidades por tema</h2>
+        <p class="muted">Entre numa comunidade, leia o clima e mande um “oi” sobre o tema. Sem pressão de impressionar ninguém.</p>
+      </div>
+      <div id="communityGrid" class="grid"></div>
+    </section>
+
+    <section id="chatPanel" class="card" hidden>
+      <div class="chat-head">
+        <div>
+          <h2 id="chatTitle">Comunidade</h2>
+          <p id="chatDescription" class="muted"></p>
+        </div>
+        <button id="leaveChat" class="btn btn-ghost" type="button">Fechar</button>
+      </div>
+      <div id="messageList" class="messages" aria-live="polite"></div>
+      <form id="messageForm" class="message-form">
+        <input id="messageInput" maxlength="500" placeholder="Fala sobre o tema… ex.: alguém jogando isso essa semana?" autocomplete="off" />
+        <button class="btn btn-primary" type="submit">Enviar</button>
+      </form>
+      <p class="muted small">Na v1 não tem mensagem privada: a conversa acontece na comunidade, à vista de todo mundo. É mais seguro e mais leve pra começar.</p>
+    </section>
+
+    <section id="regras" class="card">
+      <h2>Regras da casa</h2>
+      <ul class="rules">
+        <li><strong>Amizade, não namoro.</strong> Nada de cantada, insistência romântica ou tratar o site como app de relacionamento.</li>
+        <li><strong>Respeito sempre.</strong> Sem assédio, preconceito, spam ou exposição de dados pessoais de outras pessoas.</li>
+        <li><strong>Tema é o ponto de partida.</strong> Converse sobre o assunto da comunidade; amizade pode nascer daí, sem forçar.</li>
+        <li><strong>Você no controle.</strong> Bloqueie quem te incomodar e denuncie mensagens fora das regras. A moderação pode remover conteúdo e contas.</li>
+        <li><strong>Segurança primeiro.</strong> Não compartilhe endereço, documentos ou senhas. Encontros presenciais, se um dia rolar, só em lugar público e avisando alguém de confiança.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Chega Mais — feito para conhecer pessoas com calma, pelo interesse em comum. 👋</p>
+  </footer>
+
+  <dialog id="reportDialog">
+    <form method="dialog" id="reportForm">
+      <h3>Denunciar mensagem</h3>
+      <p class="muted">Conte rapidinho o que aconteceu. A moderação vai avaliar.</p>
+      <label>Motivo
+        <select id="reportReason">
+          <option value="cantada-ou-insistencia">Cantada / insistência (aqui é amizade)</option>
+          <option value="assedio">Assédio ou desrespeito</option>
+          <option value="spam">Spam</option>
+          <option value="outro">Outro</option>
+        </select>
+      </label>
+      <div class="row">
+        <button class="btn btn-primary" id="reportSubmit" type="submit">Enviar denúncia</button>
+        <button class="btn btn-ghost" type="submit" formnovalidate id="reportCancel">Cancelar</button>
+      </div>
+      <p id="reportStatus" class="status" role="status"></p>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
