@@ -146,3 +146,9 @@ h1{line-height:1.15}
 .reply-preview-excerpt{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .message-form{position:sticky;bottom:12px;background:var(--card);padding:10px;border:1px solid var(--border);border-radius:16px;box-shadow:0 8px 24px rgba(36,32,56,.10);margin-top:12px;align-items:center}
 @media (max-width:640px){.msg-row .message{max-width:90%}.messages{max-height:56vh;padding:12px 10px}}
+
+/* --- Termos/privacidade e aceite no cadastro --- */
+.legal h2{margin:26px 0 8px;font-size:1.15rem}
+.legal li{margin:8px 0}
+.agree-check{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:.95rem;cursor:pointer}
+.agree-check input{width:auto;margin:4px 0 0;flex:none;accent-color:var(--accent);transform:scale(1.2)}

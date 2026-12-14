@@ -26,13 +26,17 @@
       <form id="authForm">
         <label>E-mail <input id="authEmail" type="email" required autocomplete="email" placeholder="voce@email.com" /></label>
         <label>Senha <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="mínimo 6 caracteres" /></label>
+        <label class="agree-check" for="agreeTerms">
+          <input id="agreeTerms" type="checkbox" />
+          <span>Tenho 18 anos ou mais e concordo com os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></span>
+        </label>
         <div class="row">
           <button class="btn btn-primary" type="submit" data-mode="login">Entrar</button>
           <button class="btn btn-secondary" type="submit" data-mode="signup">Criar conta</button>
         </div>
       </form>
       <p id="authStatus" class="status" role="status"></p>
-      <p class="muted small">Ao criar conta, você concorda com as <a href="regras.html">regras da casa</a>: amizade, não namoro. 💛</p>
+      <p class="muted small">O Chega Mais é para maiores de 18 anos e segue as <a href="regras.html">regras da casa</a>: amizade, não namoro. 💛</p>
     </section>
 
     <section id="accountPanel" class="card narrow" hidden>

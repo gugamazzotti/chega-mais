@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Política de Privacidade — Chega Mais</title>
+  <meta name="description" content="Como o Chega Mais trata seus dados: só o necessário pra funcionar, sem vender dados pessoais." />
+  <meta name="theme-color" content="#6c4cf1" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Chega Mais" />
+  <meta property="og:title" content="Política de Privacidade — Chega Mais" />
+  <meta property="og:description" content="Só o necessário pra funcionar: conta, perfil e mensagens nas comunidades. Não vendemos dados pessoais." />
+  <meta property="og:url" content="https://chegamais-app.vercel.app/privacidade.html" />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%91%8B%3C/text%3E%3C/svg%3E" />
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("chegaMaisTheme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-page="privacidade">
+  <div id="siteHeader"></div>
+
+  <main>
+    <section class="card narrow legal">
+      <h1>Política de Privacidade 🔒</h1>
+      <p class="muted">Última atualização: 14 de dezembro de 2026.</p>
+      <p>Para funcionar, o Chega Mais coleta apenas o necessário:</p>
+      <ul>
+        <li><strong>Conta:</strong> e-mail e senha (a senha é tratada pelo provedor de autenticação, Supabase, e não fica visível para a administração do site).</li>
+        <li><strong>Perfil:</strong> nome de exibição, bio, interesses e cidade, se você quiser informar.</li>
+        <li><strong>Uso:</strong> comunidades das quais você participa, mensagens que você envia nelas, bloqueios e denúncias que você faz.</li>
+      </ul>
+      <p>Usamos esses dados somente para operar o site: permitir login, mostrar seu perfil e suas mensagens nas comunidades, e moderar denúncias. Não vendemos dados pessoais.</p>
+      <p>As mensagens das comunidades são visíveis para os membros daquela comunidade. Evite publicar dados pessoais ou sensíveis.</p>
+      <h2>Seus dados, suas escolhas</h2>
+      <p>Você pode pedir a exclusão da sua conta e dos seus dados pelo e-mail <a href="mailto:gugamazzotti@gmail.com">gugamazzotti@gmail.com</a>. O mesmo endereço serve para dúvidas de privacidade e denúncias. Denúncias e registros de moderação podem ser mantidos pelo tempo necessário para proteger a comunidade e cumprir obrigações legais.</p>
+      <p>No <strong>modo demo</strong>, nada é enviado para um servidor: os dados de exemplo ficam salvos apenas no seu navegador.</p>
+      <p class="muted small">Veja também os <a href="termos.html">Termos de Uso</a> e as <a href="regras.html">regras da casa</a>. 💛</p>
+    </section>
+  </main>
+
+  <div id="siteFooter"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -138,6 +138,8 @@ function renderChrome() {
         <a href="index.html">Início</a>
         <a href="comunidades.html">Comunidades</a>
         <a href="regras.html">Regras da casa</a>
+        <a href="termos.html">Termos de Uso</a>
+        <a href="privacidade.html">Privacidade</a>
         <a href="entrar.html">${currentUser ? "Minha conta" : "Entrar"}</a>
       </nav>
       <p>Chega Mais — feito para conhecer pessoas com calma, pelo interesse em comum. 👋</p>
@@ -693,7 +695,13 @@ on("messageInput", "keydown", (e) => { if (e.key === "Escape" && replyToMsg) set
   on(id, "input", updateProfilePreview));
 on("authForm", "submit", (e) => {
   e.preventDefault();
-  handleAuth(e.submitter?.dataset.mode || "login", $("authEmail").value.trim(), $("authPassword").value);
+  const mode = e.submitter?.dataset.mode || "login";
+  if (mode === "signup" && !$("agreeTerms")?.checked) {
+    setStatus("authStatus", "Pra criar conta, confirma ali em cima que você tem 18 anos ou mais e concorda com os Termos e a Privacidade 💛");
+    $("agreeTerms")?.focus();
+    return;
+  }
+  handleAuth(mode, $("authEmail").value.trim(), $("authPassword").value);
 });
 on("signOut", "click", async () => {
   if (DEMO) { demo.user = null; saveDemo(); } else await sb.auth.signOut();
