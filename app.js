@@ -407,9 +407,14 @@ function requireProfile(next) {
   return false;
 }
 
+function communityUrl(communityId) {
+  const c = communities.find((x) => x.id === communityId);
+  return `comunidade.html?id=${encodeURIComponent(c?.slug || communityId)}`;
+}
+
 async function toggleJoin(communityId) {
   if (!requireLogin()) return false;
-  if (!requireProfile(`comunidade.html?id=${encodeURIComponent(communityId)}`)) return false;
+  if (!requireProfile(communityUrl(communityId))) return false;
   const joined = joinedIds.has(communityId);
   if (DEMO) {
     demo.joined = joined ? demo.joined.filter((id) => id !== communityId) : [...demo.joined, communityId];
@@ -429,7 +434,7 @@ async function toggleJoin(communityId) {
 }
 
 async function openChat(communityId) {
-  const target = `comunidade.html?id=${encodeURIComponent(communityId)}`;
+  const target = communityUrl(communityId);
   if (!requireLogin(target)) return;
   if (!requireProfile(target)) return;
   if (!joinedIds.has(communityId) && !(await toggleJoin(communityId))) return;
@@ -629,7 +634,7 @@ async function initCommunityPage() {
     const a = $("gateAction");
     a.textContent = actionLabel; a.href = actionHref;
   };
-  openCommunity = communities.find((c) => c.id === id) || null;
+  openCommunity = communities.find((c) => c.id === id || c.slug === id) || null;
   if (!openCommunity) {
     document.title = "Comunidade não encontrada — Chega Mais";
     return showGate("Ops, essa comunidade não existe 😅",
@@ -637,7 +642,7 @@ async function initCommunityPage() {
       "Ver comunidades", "comunidades.html");
   }
   document.title = `${openCommunity.name} — Chega Mais`;
-  const target = `comunidade.html?id=${encodeURIComponent(openCommunity.id)}`;
+  const target = `comunidade.html?id=${encodeURIComponent(openCommunity.slug || openCommunity.id)}`;
   if (!currentUser) {
     return showGate(`Chega mais em ${openCommunity.icon || "💬"} ${openCommunity.name}!`,
       "Pra ver e participar da conversa, entra na sua conta (ou cria uma rapidinho).",
