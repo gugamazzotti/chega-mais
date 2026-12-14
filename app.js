@@ -126,6 +126,7 @@ function renderChrome() {
         ${nav}
         <button id="themeToggle" class="btn btn-ghost btn-small" type="button" aria-label="Alternar modo escuro" aria-pressed="false">🌙</button>
         <a id="authLink" class="btn btn-ghost" href="entrar.html"${PAGE === "entrar" ? ' aria-current="page"' : ""}>${currentUser ? "Minha conta" : "Entrar"}</a>
+        ${currentUser ? '<button id="headerSignOut" class="btn btn-ghost btn-small" type="button">Sair</button>' : ""}
       </nav>
     </header>
     <div id="demoBanner" class="demo-banner" ${DEMO ? "" : "hidden"}>
@@ -145,6 +146,7 @@ function renderChrome() {
       <p>Chega Mais — feito para conhecer pessoas com calma, pelo interesse em comum. 👋</p>
     </footer>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>`;
+  on("headerSignOut", "click", doSignOut);
   on("themeToggle", "click", () =>
     applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
   applyTheme(document.documentElement.dataset.theme || "light");
@@ -703,13 +705,18 @@ on("authForm", "submit", (e) => {
   }
   handleAuth(mode, $("authEmail").value.trim(), $("authPassword").value);
 });
-on("signOut", "click", async () => {
+async function doSignOut() {
   if (DEMO) { demo.user = null; saveDemo(); } else await sb.auth.signOut();
   currentUser = null; currentProfile = null; joinedIds = new Set(); blockedIds = new Set();
+  if (["perfil", "comunidade", "entrar"].includes(PAGE)) {
+    goWithFlash("index.html", "Você saiu da conta. Até logo! 👋");
+    return;
+  }
   await loadCommunityStats();
   refreshAuthUI(); renderCommunities();
   toast("Você saiu da conta. Até logo! 👋");
-});
+}
+on("signOut", "click", doSignOut);
 on("profileForm", "submit", (e) => {
   e.preventDefault();
   saveProfile({
