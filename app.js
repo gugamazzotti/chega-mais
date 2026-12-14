@@ -218,11 +218,13 @@ function communityCard(c, preview) {
   const joined = joinedIds.has(c.id);
   const st = communityStats[c.id];
   const stats = st ? `<div class="stats">${st.members != null ? `👥 ${st.members} ${st.members === 1 ? "pessoa" : "pessoas"}` : ""}${st.members != null && st.messages != null ? " · " : ""}${st.messages != null ? `💬 ${st.messages} ${st.messages === 1 ? "mensagem" : "mensagens"}` : ""}</div>` : "";
+  const shareBtn = `<button class="btn btn-ghost btn-small" data-share="${esc(c.id)}" aria-label="Convidar alguém para a comunidade ${esc(c.name)}">🔗 Convidar</button>`;
   const actions = preview
-    ? `<div class="row"><a class="btn btn-primary btn-small" href="comunidades.html">Conhecer comunidades</a></div>`
+    ? `<div class="row"><a class="btn btn-primary btn-small" href="comunidades.html">Conhecer comunidades</a>${shareBtn}</div>`
     : `<div class="row">
         <button class="btn btn-primary btn-small" data-open="${esc(c.id)}">Abrir conversa</button>
         <button class="btn ${joined ? "btn-danger" : "btn-secondary"} btn-small" data-toggle="${esc(c.id)}">${joined ? "Sair" : "Entrar"}</button>
+        ${shareBtn}
       </div>`;
   return `<article class="community ${joined ? "joined" : ""}">
     <div class="icon" aria-hidden="true">${esc(c.icon || "💬")}</div>
@@ -253,6 +255,8 @@ function renderCommunities() {
   if (featured) {
     featured.innerHTML = sortedCommunities().slice(0, 3).map((c) => communityCard(c, true)).join("");
   }
+  document.querySelectorAll("[data-share]").forEach((b) => b.addEventListener("click", () =>
+    shareCommunity(communities.find((c) => String(c.id) === b.dataset.share))));
 }
 
 /* ---------- Respostas (reply) ----------
@@ -414,6 +418,24 @@ function requireProfile(next) {
 function communityUrl(communityId) {
   const c = communities.find((x) => x.id === communityId);
   return `comunidade.html?id=${encodeURIComponent(c?.slug || communityId)}`;
+}
+
+// Convidar alguém pra comunidade: menu de compartilhar do celular quando
+// existe; senão copia o convite (texto + link) pra colar onde quiser.
+async function shareCommunity(c) {
+  if (!c) return;
+  const url = new URL(communityUrl(c.id), location.href).href;
+  const text = `Vem conhecer a comunidade ${c.icon || "💬"} ${c.name} no Chega Mais — amizade pelo interesse em comum, não é namoro 👋`;
+  if (navigator.share) {
+    try { await navigator.share({ title: "Chega Mais", text, url }); return; }
+    catch (e) { if (e?.name === "AbortError") return; /* senão cai pra cópia */ }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    toast("Convite copiado! Cola onde quiser chamar a galera 🔗");
+  } catch {
+    toast("Não consegui copiar 😅 O link da comunidade é: " + url);
+  }
 }
 
 async function toggleJoin(communityId) {
@@ -734,6 +756,7 @@ on("messageForm", "submit", (e) => {
   updateCharCounter();
   sendMessage(body);
 });
+on("shareCommunity", "click", () => shareCommunity(openCommunity));
 on("leaveCommunity", "click", async () => {
   if (!openCommunity) return;
   if (await toggleJoin(openCommunity.id)) {
