@@ -1,5 +1,5 @@
 "use strict";
-/* Chega Mais — amizade pelo interesse em comum (não é namoro).
+/* Chega Mais — comunidades por tema pra fazer novas amizades.
    Site estático multipágina: index / comunidades / comunidade?id= / entrar / perfil / regras.
    Dois modos:
    - Demo: sem config do Supabase, usa dados de exemplo + localStorage (compartilhado entre páginas).
@@ -445,7 +445,7 @@ function communityUrl(communityId) {
 async function shareCommunity(c) {
   if (!c) return;
   const url = new URL(communityUrl(c.id), location.href).href;
-  const text = `Vem conhecer a comunidade ${c.icon || "💬"} ${c.name} no Chega Mais — amizade pelo interesse em comum, não é namoro 👋`;
+  const text = `Vem conversar na comunidade ${c.icon || "💬"} ${c.name} no Chega Mais — grupo por tema pra fazer novas amizades 👋`;
   if (navigator.share) {
     try { await navigator.share({ title: "Chega Mais", text, url }); return; }
     catch (e) { if (e?.name === "AbortError") return; /* senão cai pra cópia */ }

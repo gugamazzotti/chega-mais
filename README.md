@@ -1,6 +1,6 @@
 # 👋 Chega Mais
 
-Site de **busca de amizade** (explicitamente **não** é namoro/relacionamento):
+Site de **comunidades por tema pra fazer novas amizades**:
 qualquer pessoa pode criar conta, montar um perfil, entrar em comunidades por
 tema e conversar com outras pessoas naquela comunidade sobre o assunto — e
 conhecer gente dessa forma, sem a pressão de puxar papo do nada.
@@ -15,7 +15,7 @@ conhecer gente dessa forma, sem a pressão de puxar papo do nada.
 - Entrar/sair de comunidades
 - Chat dentro da comunidade, pronto para tempo real (Supabase Realtime)
 - **Sem mensagem privada na v1** — conversa só na comunidade, mais seguro pra começar
-- Regras da casa ("amizade, não namoro") + botões de **bloquear** e **denunciar**
+- Regras da casa (respeito e conversa boa em grupo) + botões de **bloquear** e **denunciar**
 - **Modo demo**: sem configuração, o site roda com dados de exemplo no navegador,
   claramente sinalizado, pra clicar e testar tudo localmente
 
