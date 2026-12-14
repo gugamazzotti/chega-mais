@@ -115,16 +115,28 @@ function renderChrome() {
     { page: "regras", href: "regras.html", label: "Regras" }
   ];
   if (currentUser) links.push({ page: "perfil", href: "perfil.html", label: "Perfil" });
+  const isActive = (l) => PAGE === l.page || (PAGE === "comunidade" && l.page === "comunidades");
   const nav = links.map((l) =>
-    `<a href="${l.href}"${PAGE === l.page || (PAGE === "comunidade" && l.page === "comunidades") ? ' class="active" aria-current="page"' : ""}>${l.label}</a>`
+    `<a class="nav-link${isActive(l) ? " active" : ""}" href="${l.href}"${isActive(l) ? ' aria-current="page"' : ""}>${l.label}</a>`
   ).join("");
+  const bottomItems = [
+    { page: "inicio", href: "index.html", icon: "🏠", label: "Início" },
+    { page: "comunidades", href: "comunidades.html", icon: "🧭", label: "Comunidades" },
+    currentUser
+      ? { page: "perfil", href: "perfil.html", icon: "👤", label: "Perfil" }
+      : { page: "entrar", href: "entrar.html", icon: "👋", label: "Entrar" },
+    { page: "regras", href: "regras.html", icon: "💛", label: "Regras" }
+  ];
+  const bottomNav = `<nav class="bottom-nav" aria-label="Navegação rápida">${bottomItems.map((l) =>
+    `<a href="${l.href}"${isActive(l) || PAGE === l.page ? ' class="active" aria-current="page"' : ""}><span class="bn-icon" aria-hidden="true">${l.icon}</span>${l.label}</a>`
+  ).join("")}</nav>`;
   const header = $("siteHeader");
   if (header) header.innerHTML = `
     <header class="topbar">
-      <a class="brand" href="index.html">👋 Chega Mais</a>
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">👋</span><span class="brand-name">Chega Mais</span></a>
       <nav aria-label="Navegação principal">
         ${nav}
-        <button id="themeToggle" class="btn btn-ghost btn-small" type="button" aria-label="Alternar modo escuro" aria-pressed="false">🌙</button>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Alternar modo escuro" aria-pressed="false">🌙</button>
         <a id="authLink" class="btn btn-ghost" href="entrar.html"${PAGE === "entrar" ? ' aria-current="page"' : ""}>${currentUser ? "Minha conta" : "Entrar"}</a>
         ${currentUser ? '<button id="headerSignOut" class="btn btn-ghost btn-small" type="button">Sair</button>' : ""}
       </nav>
@@ -145,7 +157,8 @@ function renderChrome() {
       </nav>
       <p>Chega Mais — feito para conhecer pessoas com calma, pelo interesse em comum. 👋</p>
     </footer>
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>`;
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    ${bottomNav}`;
   on("headerSignOut", "click", doSignOut);
   on("themeToggle", "click", () =>
     applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
@@ -226,13 +239,16 @@ function communityCard(c, preview) {
         <button class="btn ${joined ? "btn-danger" : "btn-secondary"} btn-small" data-toggle="${esc(c.id)}">${joined ? "Sair" : "Entrar"}</button>
         ${shareBtn}
       </div>`;
-  return `<article class="community ${joined ? "joined" : ""}">
-    <div class="icon" aria-hidden="true">${esc(c.icon || "💬")}</div>
-    <h3>${esc(c.name)}</h3>
-    <p>${esc(c.description)}</p>
-    ${stats}
-    <div class="meta">${joined ? "✅ Você participa" : "Aberta pra novos amigos"}</div>
-    ${actions}
+  return `<article class="community ${joined ? "joined" : ""}" data-slug="${esc(c.slug || c.id)}">
+    <div class="cover" aria-hidden="true"></div>
+    <div class="card-body">
+      <div class="icon" aria-hidden="true">${esc(c.icon || "💬")}</div>
+      <h3>${esc(c.name)}</h3>
+      <p>${esc(c.description)}</p>
+      ${stats}
+      <div class="meta">${joined ? "✅ Você participa" : "Aberta pra novos amigos"}</div>
+      ${actions}
+    </div>
   </article>`;
 }
 function sortedCommunities() {
@@ -355,7 +371,11 @@ function renderMessages(rawMessages) {
         <span class="quote-author">↩️ ${esc(reply.author)}</span>
         ${reply.excerpt ? `<span class="quote-excerpt">${esc(reply.excerpt)}</span>` : ""}
       </button>` : "";
+    const avatar = mine ? "" : (grouped
+      ? `<span class="msg-avatar spacer" aria-hidden="true"></span>`
+      : `<span class="msg-avatar" aria-hidden="true">${esc(initials(m.author || "Alguém"))}</span>`);
     html += `<div class="msg-row ${mine ? "mine" : ""} ${grouped ? "grouped" : ""}" id="msg-${esc(m.id)}">
+      ${avatar}
       <div class="message ${mine ? "mine" : ""}">
         ${grouped ? "" : `<span class="who">${esc(mine ? "Você" : (m.author || "Alguém"))}</span>`}
         ${quote}
