@@ -259,6 +259,8 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(255,138,91,.55);o
 .message .who{display:block;font-weight:800;font-size:.88rem;color:var(--accent);margin-bottom:2px}
 .message.mine .who{color:#ffe3d3}
 .message p{margin:2px 0;overflow-wrap:anywhere}
+.message p a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.message.mine p a{color:#fff}
 .message .when{color:var(--muted);font-size:.76rem;margin-left:7px;white-space:nowrap}
 .message.mine .when{color:rgba(255,255,255,.78)}
 .message .actions{display:flex;gap:2px;flex-wrap:wrap;opacity:0;transition:opacity .15s}

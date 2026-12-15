@@ -340,6 +340,22 @@ function dayLabel(ts) {
 function timeLabel(ts) {
   return new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
+// Links nas mensagens viram clicáveis (abrem em outra aba). O texto é
+// escapado ANTES, então nada do que a pessoa escreveu vira HTML — só
+// http(s):// e www. viram <a>, com rel de segurança.
+function linkify(text) {
+  return esc(text).replace(/\b(https?:\/\/|www\.)[^\s<]+/gi, (match) => {
+    let url = match, tail = "";
+    const entity = url.match(/&(quot|#39|lt|gt);$/);
+    if (entity) { tail = entity[0]; url = url.slice(0, -entity[0].length); }
+    while (/[.,!?;:]$/.test(url)) { tail = url.slice(-1) + tail; url = url.slice(0, -1); }
+    while (url.endsWith(")") && !url.includes("(")) { tail = ")" + tail; url = url.slice(0, -1); }
+    while (url.endsWith("]") && !url.includes("[")) { tail = "]" + tail; url = url.slice(0, -1); }
+    if (!/^https?:\/\/[^/]+\.[^/]+/i.test(url) && !/^www\.[^/]+\.[^/]+/i.test(url)) return match;
+    const href = /^www\./i.test(url) ? "https://" + url : url;
+    return `<a href="${href}" target="_blank" rel="noopener noreferrer nofollow ugc">${url}</a>${tail}`;
+  });
+}
 
 function renderMessages(rawMessages) {
   const list = $("messageList");
@@ -379,7 +395,7 @@ function renderMessages(rawMessages) {
       <div class="message ${mine ? "mine" : ""}">
         ${grouped ? "" : `<span class="who">${esc(mine ? "Você" : (m.author || "Alguém"))}</span>`}
         ${quote}
-        <p>${esc(m.body)} <span class="when">${timeLabel(m.created_at)}</span></p>
+        <p>${linkify(m.body)} <span class="when">${timeLabel(m.created_at)}</span></p>
         <div class="actions">
           <button data-reply="${esc(m.id)}" aria-label="Responder a ${esc(m.author || "esta mensagem")}">Responder</button>
           ${mine ? "" : `<button data-report="${esc(m.id)}" data-author="${esc(m.author_id)}" aria-label="Denunciar mensagem de ${esc(m.author || "outra pessoa")}">Denunciar</button>
