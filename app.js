@@ -511,6 +511,37 @@ function updateCharCounter() {
   el.classList.toggle("near", n >= 450);
 }
 
+/* Rascunho automático: o texto em andamento fica salvo neste navegador,
+   separado por comunidade. Saiu da página no meio de escrever? Ao voltar,
+   o rascunho reaparece. Enviou (ou apagou tudo), o rascunho some. */
+function draftKey() {
+  return openCommunity ? "chegaMaisDraft:" + openCommunity.id : null;
+}
+function saveDraft() {
+  const key = draftKey(), input = $("messageInput");
+  if (!key || !input) return;
+  try {
+    if (input.value.trim()) localStorage.setItem(key, input.value);
+    else localStorage.removeItem(key);
+  } catch {}
+}
+function restoreDraft() {
+  const key = draftKey(), input = $("messageInput");
+  if (!key || !input || input.value) return;
+  let saved = null;
+  try { saved = localStorage.getItem(key); } catch {}
+  if (saved) {
+    input.value = saved.slice(0, 500);
+    updateCharCounter();
+    toast("Recuperei seu rascunho desta comunidade ✍️ Continua de onde parou.");
+  }
+}
+function clearDraft() {
+  const key = draftKey();
+  if (!key) return;
+  try { localStorage.removeItem(key); } catch {}
+}
+
 async function loadMessages() {
   if (!openCommunity || !$("messageList")) return;
   if (DEMO) return renderMessages(demo.messages[openCommunity.id] || []);
@@ -728,9 +759,11 @@ async function initCommunityPage() {
   document.querySelectorAll("#icebreakers .chip").forEach((b) => b.addEventListener("click", () => {
     $("messageInput").value = b.textContent;
     updateCharCounter();
+    saveDraft();
     $("messageInput").focus();
   }));
   await loadMessages();
+  restoreDraft();
   if (!DEMO) subscribeRealtime(openCommunity.id);
 }
 
@@ -747,7 +780,7 @@ on("startDemo", "click", async () => {
   location.href = currentUser ? "comunidades.html" : "entrar.html";
 });
 on("communitySearch", "input", (e) => { communityFilter = e.target.value; renderCommunities(); });
-on("messageInput", "input", updateCharCounter);
+on("messageInput", "input", () => { updateCharCounter(); saveDraft(); });
 on("newMessagesBtn", "click", () => scrollMessagesToBottom(true));
 on("replyCancel", "click", () => setReplyTo(null));
 on("messageInput", "keydown", (e) => { if (e.key === "Escape" && replyToMsg) setReplyTo(null); });
@@ -789,6 +822,7 @@ on("messageForm", "submit", (e) => {
   const body = $("messageInput").value.trim();
   if (!body || !openCommunity) return;
   $("messageInput").value = "";
+  clearDraft();
   updateCharCounter();
   sendMessage(body);
 });
