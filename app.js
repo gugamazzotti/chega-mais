@@ -716,6 +716,45 @@ async function saveProfile(profile) {
   else setStatus("profileStatus", "Perfil salvo ✅ Agora é só escolher uma comunidade e chegar mais.");
 }
 
+/* Quem participa da comunidade: iniciais + nome de exibição no topo da
+   conversa (só dentro da comunidade, pra quem já entrou). Ajuda quem é
+   tímido a ver que tem gente de verdade ali antes da primeira mensagem.
+   Se a consulta falhar, a faixa simplesmente não aparece. */
+async function loadCommunityMembers() {
+  const box = $("communityMembers");
+  if (!box || !openCommunity) return;
+  let members = [];
+  if (DEMO) {
+    const seen = new Map();
+    for (const m of demo.messages[openCommunity.id] || []) {
+      if (!seen.has(m.author_id)) seen.set(m.author_id, m.author || "Alguém");
+    }
+    members = [...seen].map(([id, name]) => ({ id, name }));
+    if (currentUser && !seen.has(currentUser.id)) {
+      members.push({ id: currentUser.id, name: currentProfile?.display_name || "Você" });
+    }
+  } else {
+    const { data, error } = await sb.from("memberships")
+      .select("user_id, profiles(display_name)")
+      .eq("community_id", openCommunity.id);
+    if (error || !data) return;
+    members = data.map((m) => ({ id: m.user_id, name: m.profiles?.display_name || "Alguém" }));
+  }
+  if (!members.length) return;
+  members.sort((a, b) =>
+    (b.id === currentUser?.id) - (a.id === currentUser?.id) ||
+    a.name.localeCompare(b.name, "pt-BR"));
+  const shown = members.slice(0, 10);
+  const extra = members.length - shown.length;
+  box.innerHTML = `<span class="members-label">👥 Quem participa (${members.length}):</span>` +
+    shown.map((m) => {
+      const you = m.id === currentUser?.id;
+      return `<span class="member-chip${you ? " you" : ""}"><span class="msg-avatar" aria-hidden="true">${esc(initials(m.name))}</span>${esc(you ? "Você" : m.name)}</span>`;
+    }).join("") +
+    (extra > 0 ? `<span class="member-chip">+${extra} ${extra === 1 ? "pessoa" : "pessoas"}</span>` : "");
+  box.hidden = false;
+}
+
 /* ---------- Página da comunidade (chat) ---------- */
 async function initCommunityPage() {
   const id = new URLSearchParams(location.search).get("id");
@@ -762,6 +801,7 @@ async function initCommunityPage() {
     saveDraft();
     $("messageInput").focus();
   }));
+  loadCommunityMembers(); // faixa de participantes, sem travar a conversa
   await loadMessages();
   restoreDraft();
   if (!DEMO) subscribeRealtime(openCommunity.id);

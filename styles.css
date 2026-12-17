@@ -228,6 +228,15 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(255,138,91,.55);o
 .chat-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
 .chat-head h1{margin:0;font-size:1.65rem}
 .chat-head-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* Quem participa: rostinhos (iniciais) + nomes no topo da conversa */
+.members{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.members-label{font-size:.88rem;font-weight:800;color:var(--muted)}
+.member-chip{
+  display:inline-flex;align-items:center;gap:7px;background:var(--chip-bg);
+  border-radius:999px;padding:4px 13px 4px 4px;font-size:.88rem;font-weight:700;min-height:36px;
+}
+.member-chip .msg-avatar{width:28px;height:28px;font-size:.7rem}
+.member-chip.you{outline:2px solid var(--accent2);outline-offset:-2px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 2px}
 .chip{
   border:1.5px solid var(--accent);color:var(--accent);background:var(--card);
