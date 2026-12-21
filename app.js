@@ -81,6 +81,9 @@ let communityFilter = "";
 let replyToMsg = null;       // {id, author, excerpt} sendo respondida no composer
 let pendingNewCount = 0;     // mensagens novas abaixo da dobra (pill)
 let renderedMsgCount = 0;
+let messageSearchQuery = ""; // busca dentro da conversa (só no navegador)
+let lastRawMessages = [];    // últimas mensagens carregadas, pra filtrar sem refetch
+let searchRerender = false;  // re-render veio da busca: sem pill nem pulo de leitura
 let forceScrollBottom = false;
 let replyColumn = null;      // null=desconhecido, true/false conforme o banco responde
 
@@ -315,7 +318,15 @@ function setReplyTo(msg) {
   if (replyToMsg) $("messageInput")?.focus();
 }
 function jumpToMessage(id) {
-  const el = document.getElementById("msg-" + id);
+  let el = document.getElementById("msg-" + id);
+  if (!el && messageSearchQuery) { // original fora do filtro: limpa a busca e tenta de novo
+    messageSearchQuery = "";
+    const input = $("messageSearch");
+    if (input) input.value = "";
+    searchRerender = true;
+    renderMessages(lastRawMessages);
+    el = document.getElementById("msg-" + id);
+  }
   if (!el) return toast("A mensagem original não está nesta conversa carregada 😅");
   el.scrollIntoView({ behavior: "smooth", block: "center" });
   el.classList.add("highlight");
@@ -357,12 +368,28 @@ function linkify(text) {
   });
 }
 
+// Busca na conversa: ignora acentos e maiúsculas ("musica" acha "Música").
+const foldText = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function messageMatchesSearch(m, foldedQuery) {
+  return foldText(m.body).includes(foldedQuery) || foldText(m.author).includes(foldedQuery);
+}
+function updateMessageSearchUI(resultCount) {
+  const count = $("messageSearchCount"), clear = $("messageSearchClear");
+  if (clear) clear.hidden = !messageSearchQuery;
+  if (count) count.textContent = messageSearchQuery
+    ? `${resultCount} ${resultCount === 1 ? "resultado" : "resultados"}` : "";
+}
+
 function renderMessages(rawMessages) {
   const list = $("messageList");
   if (!list) return;
+  lastRawMessages = rawMessages;
   const messages = rawMessages.map(normalizeMessage);
   const byId = new Map(messages.map((m) => [String(m.id), m]));
-  const visible = messages.filter((m) => !blockedIds.has(m.author_id));
+  const foldedQuery = foldText(messageSearchQuery.trim());
+  const visible = messages.filter((m) => !blockedIds.has(m.author_id) &&
+    (!foldedQuery || messageMatchesSearch(m, foldedQuery)));
+  updateMessageSearchUI(visible.length);
 
   // Posição de leitura: só rola sozinho se a pessoa já está perto do fim.
   const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 90;
@@ -406,7 +433,9 @@ function renderMessages(rawMessages) {
     prev = m;
   }
   list.innerHTML = visible.length ? html
-    : `<p class="muted">Ainda sem mensagens por aqui. Que tal ser a primeira pessoa a puxar o assunto? 👋</p>`;
+    : foldedQuery
+      ? `<p class="muted">Nenhuma mensagem com “${esc(messageSearchQuery.trim())}” por aqui. Tenta outra palavra ou limpa a busca pra ver a conversa toda 🔎</p>`
+      : `<p class="muted">Ainda sem mensagens por aqui. Que tal ser a primeira pessoa a puxar o assunto? 👋</p>`;
 
   list.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
     const m = byId.get(b.dataset.reply);
@@ -420,7 +449,12 @@ function renderMessages(rawMessages) {
   }));
   list.querySelectorAll("[data-block]").forEach((b) => b.addEventListener("click", () => blockUser(b.dataset.block)));
 
-  if (isFirstRender || forceScrollBottom || nearBottom) {
+  if (searchRerender) {
+    // Filtrando: resultados desde o topo; limpou a busca, volta pro fim.
+    searchRerender = false;
+    if (foldedQuery) list.scrollTop = 0;
+    else scrollMessagesToBottom(false);
+  } else if (isFirstRender || forceScrollBottom || nearBottom) {
     scrollMessagesToBottom(!isFirstRender);
     forceScrollBottom = false;
   } else {
@@ -821,6 +855,18 @@ on("startDemo", "click", async () => {
 });
 on("communitySearch", "input", (e) => { communityFilter = e.target.value; renderCommunities(); });
 on("messageInput", "input", () => { updateCharCounter(); saveDraft(); });
+on("messageSearch", "input", (e) => {
+  messageSearchQuery = e.target.value;
+  searchRerender = true;
+  renderMessages(lastRawMessages);
+});
+on("messageSearchClear", "click", () => {
+  messageSearchQuery = "";
+  const input = $("messageSearch");
+  if (input) { input.value = ""; input.focus(); }
+  searchRerender = true;
+  renderMessages(lastRawMessages);
+});
 on("newMessagesBtn", "click", () => scrollMessagesToBottom(true));
 on("replyCancel", "click", () => setReplyTo(null));
 on("messageInput", "keydown", (e) => { if (e.key === "Escape" && replyToMsg) setReplyTo(null); });

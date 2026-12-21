@@ -244,6 +244,17 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(255,138,91,.55);o
   font-weight:700;font-size:.9rem;font-family:inherit;cursor:pointer;text-align:left;
 }
 .chip:hover{background:var(--accent);color:#fff}
+/* Busca dentro da conversa */
+.message-search{
+  display:flex;gap:8px;align-items:center;margin:14px 0 0;
+  background:var(--input-bg);border:1px solid var(--border);
+  border-radius:999px;padding:4px 6px 4px 16px;
+}
+.message-search input{margin:0;border:0;background:transparent;min-height:44px;padding:8px 4px;flex:1;min-width:0;font-size:1rem}
+.message-search input:focus{outline:none}
+.message-search:focus-within{outline:3px solid rgba(255,138,91,.55);outline-offset:1px}
+.message-search-count{color:var(--muted);font-size:.82rem;font-weight:800;white-space:nowrap}
+.message-search .btn{flex:none}
 .messages-wrap{position:relative}
 .messages{
   display:flex;flex-direction:column;gap:3px;

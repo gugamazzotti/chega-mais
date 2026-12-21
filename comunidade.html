@@ -41,6 +41,11 @@
       </div>
       <div id="communityMembers" class="members" hidden></div>
       <div id="icebreakers" class="chips" aria-label="Sugestões pra começar a conversa"></div>
+      <div class="message-search">
+        <input id="messageSearch" type="search" placeholder="🔎 Buscar na conversa…" autocomplete="off" aria-label="Buscar mensagens nesta conversa" />
+        <span id="messageSearchCount" class="message-search-count" aria-live="polite"></span>
+        <button id="messageSearchClear" class="btn btn-ghost btn-small" type="button" hidden>Limpar</button>
+      </div>
       <div class="messages-wrap">
         <div id="messageList" class="messages" aria-live="polite"></div>
         <button id="newMessagesBtn" class="new-messages-pill" type="button" hidden></button>
