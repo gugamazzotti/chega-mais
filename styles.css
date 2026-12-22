@@ -248,6 +248,14 @@ input:focus,textarea:focus,select:focus{outline:3px solid rgba(255,138,91,.55);o
   font-weight:700;font-size:.9rem;font-family:inherit;cursor:pointer;text-align:left;
 }
 .chip:hover{background:var(--accent);color:#fff}
+/* Emojis rápidos acima do campo de mensagem */
+.emoji-bar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+.emoji-bar button{
+  width:44px;height:44px;border-radius:50%;border:1px solid var(--border);
+  background:var(--card);font-size:1.25rem;cursor:pointer;font-family:inherit;
+}
+.emoji-bar button:hover{background:var(--chip-bg);transform:translateY(-1px)}
+.emoji-bar button:focus-visible{outline:3px solid rgba(255,138,91,.55);outline-offset:1px}
 /* Busca dentro da conversa */
 .message-search{
   display:flex;gap:8px;align-items:center;margin:14px 0 0;

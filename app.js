@@ -541,6 +541,23 @@ async function openChat(communityId) {
   location.href = target;
 }
 
+/* Emojis rápidos: um toque insere o emoji onde o cursor está,
+   sem passar do limite de 500 caracteres. Salva no rascunho também. */
+function insertEmoji(emoji) {
+  const input = $("messageInput");
+  if (!input || !emoji) return;
+  if (input.value.length + emoji.length > 500) {
+    return toast("Mensagem no limite de 500 caracteres 😅");
+  }
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? start;
+  input.value = input.value.slice(0, start) + emoji + input.value.slice(end);
+  const cursor = start + emoji.length;
+  input.focus();
+  try { input.setSelectionRange(cursor, cursor); } catch {}
+  updateCharCounter();
+  saveDraft();
+}
 function updateCharCounter() {
   const input = $("messageInput"), el = $("charCounter");
   if (!input || !el) return;
@@ -903,6 +920,8 @@ on("startDemo", "click", async () => {
 });
 on("communitySearch", "input", (e) => { communityFilter = e.target.value; renderCommunities(); });
 on("messageInput", "input", () => { updateCharCounter(); saveDraft(); });
+document.querySelectorAll("[data-emoji]").forEach((b) =>
+  b.addEventListener("click", () => insertEmoji(b.dataset.emoji)));
 on("messageSearch", "input", (e) => {
   messageSearchQuery = e.target.value;
   searchRerender = true;
