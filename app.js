@@ -233,6 +233,9 @@ function updateProfilePreview() {
 function communityCard(c, preview) {
   const joined = joinedIds.has(c.id);
   const st = communityStats[c.id];
+  const newBadge = joined && st?.newMessages > 0
+    ? `<div class="new-badge">✨ ${st.newMessages} ${st.newMessages === 1 ? "mensagem nova" : "mensagens novas"} desde sua última visita</div>`
+    : "";
   const stats = st ? `<div class="stats">${st.members != null ? `👥 ${st.members} ${st.members === 1 ? "pessoa" : "pessoas"}` : ""}${st.members != null && st.messages != null ? " · " : ""}${st.messages != null ? `💬 ${st.messages} ${st.messages === 1 ? "mensagem" : "mensagens"}` : ""}</div>` : "";
   const shareBtn = `<button class="btn btn-ghost btn-small" data-share="${esc(c.id)}" aria-label="Convidar alguém para a comunidade ${esc(c.name)}">🔗 Convidar</button>`;
   const actions = preview
@@ -249,6 +252,7 @@ function communityCard(c, preview) {
       <h3>${esc(c.name)}</h3>
       <p>${esc(c.description)}</p>
       ${stats}
+      ${newBadge}
       <div class="meta">${joined ? "✅ Você participa" : "Aberta pra novos amigos"}</div>
       ${actions}
     </div>
@@ -578,7 +582,12 @@ function clearDraft() {
 
 async function loadMessages() {
   if (!openCommunity || !$("messageList")) return;
-  if (DEMO) return renderMessages(demo.messages[openCommunity.id] || []);
+  if (DEMO) {
+    const list = demo.messages[openCommunity.id] || [];
+    renderMessages(list);
+    markVisited(openCommunity.id, Math.max(Date.now(), ...list.map((m) => new Date(m.created_at).getTime())));
+    return;
+  }
   if (renderedMsgCount === 0) $("messageList").innerHTML = `<p class="muted">Carregando a conversa… 💬</p>`;
   const query = (cols) => sb.from("messages").select(cols)
     .eq("community_id", openCommunity.id)
@@ -593,6 +602,9 @@ async function loadMessages() {
   } else if (!error) replyColumn = true;
   if (error) return renderMessages([]);
   renderMessages(data.map((m) => ({ ...m, author: m.profiles?.display_name })));
+  // Visitou a conversa: o selo de mensagens novas zera pra esta comunidade.
+  markVisited(openCommunity.id,
+    Math.max(Date.now(), ...data.map((m) => new Date(m.created_at).getTime())));
 }
 
 function subscribeRealtime(communityId) {
@@ -714,6 +726,32 @@ async function loadSession() {
   refreshAuthUI(); renderCommunities();
 }
 
+/* Mensagens novas desde a última visita: a última visita a cada
+   comunidade fica salva só neste navegador. O cartão mostra um selo
+   "✨ N mensagens novas" pra pessoa saber onde a conversa andou.
+   Na primeira vez (sem visita registrada), a base é o agora — nada
+   antigo aparece como novo. Mensagem da própria pessoa não conta. */
+function lastVisitOf(communityId) {
+  try {
+    const v = Number(localStorage.getItem("chegaMaisLastVisit:" + communityId));
+    return v > 0 ? v : null;
+  } catch { return null; }
+}
+function markVisited(communityId, ts) {
+  try { localStorage.setItem("chegaMaisLastVisit:" + communityId, String(ts)); } catch {}
+}
+function countNewSince(messages, lastVisit, userId) {
+  if (!lastVisit) return 0;
+  return messages.filter((m) =>
+    m.author_id !== userId && new Date(m.created_at).getTime() > lastVisit).length;
+}
+function newMessagesFor(communityId, messages) {
+  if (!joinedIds.has(communityId) || !currentUser) return 0;
+  const lastVisit = lastVisitOf(communityId);
+  if (!lastVisit) { markVisited(communityId, Date.now()); return 0; }
+  return countNewSince(messages, lastVisit, currentUser.id);
+}
+
 async function loadCommunityStats() {
   communityStats = {};
   if (DEMO) {
@@ -721,7 +759,8 @@ async function loadCommunityStats() {
     for (const c of communities) {
       communityStats[c.id] = {
         members: (base[c.id] || 5) + (joinedIds.has(c.id) ? 1 : 0),
-        messages: (demo.messages[c.id] || []).length
+        messages: (demo.messages[c.id] || []).length,
+        newMessages: newMessagesFor(c.id, demo.messages[c.id] || [])
       };
     }
     return;
@@ -729,13 +768,22 @@ async function loadCommunityStats() {
   if (!currentUser) return; // contadores exigem login (RLS); visitante vê os cartões sem números
   const [{ data: mems }, { data: msgs }] = await Promise.all([
     sb.from("memberships").select("community_id"),
-    sb.from("messages").select("community_id")
+    sb.from("messages").select("community_id, author_id, created_at")
   ]);
-  for (const c of communities) communityStats[c.id] = { members: 0, messages: null };
+  for (const c of communities) communityStats[c.id] = { members: 0, messages: null, newMessages: 0 };
   for (const m of mems || []) if (communityStats[m.community_id]) communityStats[m.community_id].members++;
   // Mensagens só são visíveis nas comunidades das quais a pessoa participa (RLS).
-  for (const id of joinedIds) if (communityStats[id]) communityStats[id].messages = 0;
-  for (const m of msgs || []) if (communityStats[m.community_id]?.messages != null) communityStats[m.community_id].messages++;
+  const byCommunity = {};
+  for (const id of joinedIds) if (communityStats[id]) { communityStats[id].messages = 0; byCommunity[id] = []; }
+  for (const m of msgs || []) {
+    if (communityStats[m.community_id]?.messages != null) {
+      communityStats[m.community_id].messages++;
+      byCommunity[m.community_id].push(m);
+    }
+  }
+  for (const id of Object.keys(byCommunity)) {
+    communityStats[id].newMessages = newMessagesFor(id, byCommunity[id]);
+  }
 }
 
 async function saveProfile(profile) {

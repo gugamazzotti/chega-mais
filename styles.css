@@ -173,6 +173,10 @@ main{max-width:1040px;margin:0 auto;padding:20px 18px 56px;width:100%}
 .community p{margin:0;color:var(--muted);flex:1}
 .community .stats{font-size:.88rem;color:var(--muted);font-weight:700}
 .community .meta{font-size:.88rem;font-weight:800;color:var(--accent2)}
+.community .new-badge{
+  align-self:flex-start;background:var(--grad);color:#fff;font-size:.85rem;font-weight:800;
+  border-radius:999px;padding:5px 12px;
+}
 [data-theme="dark"] .community .meta{color:var(--accent2)}
 .community.joined{border-color:var(--accent);box-shadow:0 8px 28px rgba(108,76,241,.20)}
 .community .row{margin-top:6px}
