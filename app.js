@@ -183,6 +183,29 @@ function toast(text) {
 function fmtTime(ts) {
   return new Date(ts).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
+// "Última mensagem há 2 h" no cartão: ajuda a ver onde a conversa está viva.
+function relativeActivity(ts, now = Date.now()) {
+  const t = new Date(ts).getTime();
+  if (!t || Number.isNaN(t)) return "";
+  const mins = Math.floor((now - t) / 6e4);
+  if (mins < 1) return "última mensagem agora há pouco";
+  if (mins < 60) return `última mensagem há ${mins} min`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `última mensagem há ${hours} h`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "última mensagem ontem";
+  if (days < 7) return `última mensagem há ${days} dias`;
+  if (days < 30) { const w = Math.floor(days / 7); return `última mensagem há ${w} ${w === 1 ? "semana" : "semanas"}`; }
+  return "última mensagem em " + new Date(t).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+function lastActivityOf(messages) {
+  let last = null;
+  for (const m of messages || []) {
+    const t = new Date(m.created_at).getTime();
+    if (!Number.isNaN(t) && (last == null || t > last)) last = t;
+  }
+  return last;
+}
 function refreshAuthUI() {
   renderChrome(); // nav reflete login (Perfil / Minha conta)
   const authPanel = $("authPanel"), accountPanel = $("accountPanel");
@@ -236,7 +259,13 @@ function communityCard(c, preview) {
   const newBadge = joined && st?.newMessages > 0
     ? `<div class="new-badge">✨ ${st.newMessages} ${st.newMessages === 1 ? "mensagem nova" : "mensagens novas"} desde sua última visita</div>`
     : "";
-  const stats = st ? `<div class="stats">${st.members != null ? `👥 ${st.members} ${st.members === 1 ? "pessoa" : "pessoas"}` : ""}${st.members != null && st.messages != null ? " · " : ""}${st.messages != null ? `💬 ${st.messages} ${st.messages === 1 ? "mensagem" : "mensagens"}` : ""}</div>` : "";
+  const activity = st?.lastActivity ? relativeActivity(st.lastActivity) : "";
+  const statsParts = st ? [
+    st.members != null ? `👥 ${st.members} ${st.members === 1 ? "pessoa" : "pessoas"}` : "",
+    st.messages != null ? `💬 ${st.messages} ${st.messages === 1 ? "mensagem" : "mensagens"}` : "",
+    activity ? `🕐 ${activity}` : ""
+  ].filter(Boolean) : [];
+  const stats = statsParts.length ? `<div class="stats">${statsParts.join(" · ")}</div>` : "";
   const shareBtn = `<button class="btn btn-ghost btn-small" data-share="${esc(c.id)}" aria-label="Convidar alguém para a comunidade ${esc(c.name)}">🔗 Convidar</button>`;
   const actions = preview
     ? `<div class="row"><a class="btn btn-primary btn-small" href="comunidades.html">Conhecer comunidades</a>${shareBtn}</div>`
@@ -777,6 +806,7 @@ async function loadCommunityStats() {
       communityStats[c.id] = {
         members: (base[c.id] || 5) + (joinedIds.has(c.id) ? 1 : 0),
         messages: (demo.messages[c.id] || []).length,
+        lastActivity: lastActivityOf(demo.messages[c.id] || []),
         newMessages: newMessagesFor(c.id, demo.messages[c.id] || [])
       };
     }
@@ -787,7 +817,7 @@ async function loadCommunityStats() {
     sb.from("memberships").select("community_id"),
     sb.from("messages").select("community_id, author_id, created_at")
   ]);
-  for (const c of communities) communityStats[c.id] = { members: 0, messages: null, newMessages: 0 };
+  for (const c of communities) communityStats[c.id] = { members: 0, messages: null, newMessages: 0, lastActivity: null };
   for (const m of mems || []) if (communityStats[m.community_id]) communityStats[m.community_id].members++;
   // Mensagens só são visíveis nas comunidades das quais a pessoa participa (RLS).
   const byCommunity = {};
@@ -800,6 +830,7 @@ async function loadCommunityStats() {
   }
   for (const id of Object.keys(byCommunity)) {
     communityStats[id].newMessages = newMessagesFor(id, byCommunity[id]);
+    communityStats[id].lastActivity = lastActivityOf(byCommunity[id]);
   }
 }
 
